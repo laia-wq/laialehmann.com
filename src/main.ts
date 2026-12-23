@@ -94,9 +94,7 @@ async function bootScene() {
       <h1 class="visually-hidden">${escHtml(person.name)}, ${escHtml(person.role)}</h1>
       <div class="canal-stage" id="stage"></div>
       <div class="invite">
-        <p class="invite-word">${escHtml(person.invite.word)} <span>(n.)</span></p>
-        <p class="invite-def">${escHtml(person.invite.definition)} ${escHtml(person.invite.window)}</p>
-        <p class="invite-me">${escHtml(person.invite.me)}</p>
+        <p class="invite-line">${escHtml(person.invite)}</p>
       </div>
       <nav class="dock" aria-label="Sections">
         <button type="button" data-open="projects">${ICONS.projects}<span>projects</span></button>
@@ -128,12 +126,6 @@ async function bootScene() {
           <ul>${r.ids.map(byId).filter(Boolean).map((p) => `<li><button type="button" data-project="${p!.id}"><strong>${escHtml(p!.title)}</strong><span>${escHtml(p!.summary)}</span></button></li>`).join('')}</ul></li>`).join('')}</ol>`;
     } else {
       sheetInner.innerHTML = `<h2 class="sheet-title">Profile</h2>
-        <div class="sonder">
-          <p class="sonder-word">${escHtml(person.sonder.word)} <span>(n.)</span></p>
-          <p class="sonder-def">${escHtml(person.sonder.definition)}</p>
-          <p>${escHtml(person.sonder.windows)}</p>
-          <p>${escHtml(person.sonder.projects)}</p>
-        </div>
         <p class="sheet-lede">${escHtml(person.intro)}</p>
         <dl class="facts">
           <dt>Studying</dt><dd>Honours Systems Design Engineering, University of Waterloo (2026–2031)</dd>
