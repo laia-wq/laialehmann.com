@@ -219,6 +219,145 @@ def feedback_sheet():
     im.save(os.path.join(OUT, 'form.png'))
 
 
-for f_ in (jazz, lost_cat, flea, soup, choir, bikes, film, gig, housing, feedback_sheet):
+
+# ---------------------------------------------------------------- posters that hint at the projects
+# (each writes over one of the generic posters' file names, so the wall layout stays the same)
+
+def pipe_robots():          # big pink spot: the pipe-exploring robots
+    im, d = paper((236, 226, 200))
+    d.rectangle((0, 0, W, 250), fill=(36, 52, 66))
+    centred(d, 40, 'WHAT\u2019S DOWN', font(SANS_B, 62), (240, 200, 90))
+    centred(d, 124, 'THERE?', font(SANS_B, 100), (240, 236, 226))
+    # a cut-away of branching pipes under the street
+    pipe = (110, 120, 124); inner = (64, 70, 76)
+    for seg_ in [((60, 360), (540, 360)), ((200, 360), (200, 620)), ((200, 620), (520, 620)), ((420, 360), (420, 520)), ((420, 520), (560, 520))]:
+        d.line(seg_, fill=pipe, width=56); d.line(seg_, fill=inner, width=40)
+    d.rectangle((40, 290, 90, 360), fill=pipe); d.rectangle((50, 290, 80, 345), fill=inner)   # the one opening
+    # dotted path out and back, and two little robots
+    for a, b in [((70, 360), (200, 360)), ((200, 360), (200, 620)), ((200, 620), (470, 620)), ((200, 360), (420, 360)), ((420, 360), (420, 520)), ((420, 520), (520, 520))]:
+        n = int(math.dist(a, b) // 22)
+        for k in range(n):
+            x = a[0] + (b[0] - a[0]) * k / max(1, n); y = a[1] + (b[1] - a[1]) * k / max(1, n)
+            d.ellipse((x - 3, y - 3, x + 3, y + 3), fill=(240, 200, 90))
+    for (x, y) in ((470, 620), (520, 520)):
+        d.rounded_rectangle((x - 22, y - 13, x + 22, y + 11), 6, fill=(220, 90, 60))
+        d.ellipse((x - 18, y + 4, x - 6, y + 16), fill=(30, 30, 30)); d.ellipse((x + 6, y + 4, x + 18, y + 16), fill=(30, 30, 30))
+        d.ellipse((x + 14, y - 8, x + 24, y + 2), fill=(250, 240, 180))
+    f = font(SANS, 30)
+    for k, line in enumerate(['little robots go in one opening,', 'explore every branch alone,', 'come back with a map + video']):
+        centred(d, 680 + k * 42, line, f, (36, 52, 66))
+    finish(im, 'p_gig', 0.18)
+
+
+def lost_robot():           # lost cat -> a robot that will find its own way back
+    im, d = paper((240, 238, 230))
+    centred(d, 44, 'LOST ROBOT?', font(SANS_B, 70), (20, 20, 20))
+    d.rectangle((90, 170, 510, 500), fill=(150, 150, 146))
+    d.ellipse((200, 270, 400, 470), fill=(110, 110, 106))   # a drain cover
+    for k in range(5):
+        d.line([(225, 300 + k * 34), (375, 300 + k * 34)], fill=(70, 70, 68), width=10)
+    d.rounded_rectangle((250, 205, 350, 255), 12, fill=(60, 60, 58))
+    d.ellipse((330, 215, 346, 231), fill=(200, 200, 120))
+    f = font(SANS, 30)
+    for k, line in enumerate(['Small, four wheels, one camera.', 'Last seen going down the drain.', 'Don\u2019t worry \u2014 it maps every', 'branch and finds its own', 'way back out.']):
+        centred(d, 530 + k * 40, line, f, (30, 30, 30))
+    for k in range(8):
+        x = 18 + k * 71
+        if k in (1, 6): continue
+        d.line([(x, 742), (x, 850)], fill=(120, 120, 120), width=1)
+        tab = Image.new('RGBA', (100, 30), (0, 0, 0, 0)); td = ImageDraw.Draw(tab)
+        td.text((4, 4), 'it\u2019s fine', font=font(SANS, 20), fill=(30, 30, 30))
+        im.paste(tab.rotate(90, expand=True), (x + 20, 745), tab.rotate(90, expand=True))
+    finish(im, 'p_lostcat', 0.1)
+
+
+def food_drive():           # flea market -> the donation drives / Squirrels & Seeds
+    im, d = paper((246, 212, 92))
+    for k in range(14):
+        x, y = R.randint(-40, W), R.randint(-40, H)
+        d.ellipse((x, y, x + 80, y + 80), fill=(240, 186, 60))
+    centred(d, 60, 'FOOD', font(SANS_B, 150), (150, 70, 30))
+    centred(d, 220, 'DRIVE', font(SANS_B, 110), (40, 70, 120))
+    # an acorn
+    d.ellipse((240, 420, 360, 560), fill=(150, 90, 40)); d.chord((228, 380, 372, 470), 180, 360, fill=(100, 64, 30))
+    d.rectangle((228, 424, 372, 440), fill=(100, 64, 30)); d.line([(300, 384), (310, 356)], fill=(100, 64, 30), width=10)
+    f2 = font(SANS, 32)
+    for k, line in enumerate(['tins \u00b7 rice \u00b7 pasta \u00b7 warm socks', 'drop off at the bakery', 'every bit gets counted']):
+        centred(d, 600 + k * 50, line, f2, (50, 40, 30))
+    finish(im, 'p_flea', 0.2)
+
+
+def asl():                  # choir -> Signwise
+    im, d = paper((214, 226, 218))
+    centred(d, 60, 'LEARN THE', font(SANS_B, 60), (40, 70, 60))
+    centred(d, 140, 'ASL', font(SERIF_B, 150), (40, 70, 60))
+    centred(d, 310, 'ALPHABET', font(SANS_B, 60), (40, 70, 60))
+    # a raised hand (the letter B): palm and four straight fingers, thumb folded
+    c = (40, 50, 44)
+    d.rounded_rectangle((220, 520, 380, 650), 30, fill=c)
+    for k in range(4):
+        d.rounded_rectangle((224 + k * 39, 400 + (8 if k in (0, 3) else 0), 258 + k * 39, 540), 16, fill=c)
+    d.rounded_rectangle((250, 560, 350, 590), 14, fill=(214, 226, 218))
+    f = font(SANS, 32)
+    for k, line in enumerate(['practice with a webcam coach', 'fingerspelling meetup \u00b7 all levels']):
+        centred(d, 690 + k * 50, line, f, (40, 50, 44))
+    finish(im, 'p_choir', 0.18)
+
+
+def drones():               # bike repair -> the drone team
+    im, d = paper((40, 40, 40))
+    y0 = 450; col = (232, 200, 70)
+    d.line([(170, y0 - 90), (430, y0 + 90)], fill=col, width=14); d.line([(170, y0 + 90), (430, y0 - 90)], fill=col, width=14)
+    for (x, y) in ((170, y0 - 90), (430, y0 + 90), (170, y0 + 90), (430, y0 - 90)):
+        d.ellipse((x - 70, y - 16, x + 70, y + 16), outline=col, width=5); d.ellipse((x - 10, y - 10, x + 10, y + 10), fill=col)
+    d.rounded_rectangle((260, y0 - 34, 340, y0 + 34), 10, fill=col)
+    centred(d, 50, 'DRONE', font(SANS_B, 130), (240, 236, 226))
+    centred(d, 200, 'TEAM', font(SANS_B, 70), col)
+    f = font(SANS, 32)
+    for k, line in enumerate(['vision \u00b7 autonomy \u00b7 geolocation', 'no experience needed', 'test flights on Saturdays']):
+        centred(d, 640 + k * 50, line, f, (230, 226, 216))
+    finish(im, 'p_bikes', 0.22)
+
+
+def forest():               # open-air film -> forest loss from satellites
+    im, d = paper((46, 78, 52))
+    d.rectangle((40, 40, W - 40, H - 40), outline=(226, 214, 170), width=6)
+    centred(d, 80, 'WHERE DID', font(SANS_B, 58), (226, 214, 170))
+    centred(d, 150, 'THE TREES GO?', font(SERIF_B, 50), (226, 214, 170))
+    # two satellite tiles side by side: full canopy, then cleared patches
+    for k, cleared in enumerate((False, True)):
+        x0 = 80 + k * 230
+        d.rectangle((x0, 280, x0 + 210, 490), fill=(40, 96, 50))
+        rr = random.Random(3)
+        for j in range(60):
+            x, y = x0 + rr.randint(0, 190), 280 + rr.randint(0, 190)
+            d.ellipse((x, y, x + 22, y + 22), fill=(30, 120, 54))
+        if cleared:
+            d.polygon([(x0 + 30, 300), (x0 + 120, 320), (x0 + 100, 420), (x0 + 20, 400)], fill=(150, 120, 80))
+            d.rectangle((x0 + 120, 400, x0 + 200, 480), fill=(160, 130, 90))
+            d.rectangle((x0 + 26, 296, x0 + 124, 424), outline=(230, 70, 60), width=4)
+    f = font(SANS_B, 30); d.text((150, 500), '2018', font=f, fill=(226, 214, 170)); d.text((380, 500), '2025', font=f, fill=(226, 214, 170))
+    f = font(SANS, 32)
+    for k, line in enumerate(['satellite map night', '+ tree planting', 'bring gloves']):
+        centred(d, 620 + k * 50, line, f, (226, 214, 170))
+    finish(im, 'p_film', 0.2)
+
+
+def hack_day():             # jazz night -> build-it-in-a-day
+    im, d = paper((30, 34, 52))
+    for k in range(0, H, 28):
+        d.line([(0, k), (W, k)], fill=(38, 44, 66), width=2)
+    centred(d, 80, 'BUILD IT', font(SANS_B, 110), (232, 196, 120))
+    centred(d, 210, 'IN A DAY', font(SANS_B, 80), (236, 228, 210))
+    d.rounded_rectangle((150, 380, 450, 590), 14, outline=(232, 196, 120), width=8)   # a laptop
+    d.polygon([(110, 600), (490, 600), (520, 640), (80, 640)], fill=(232, 196, 120))
+    f = font(MONO, 30)
+    for k, line in enumerate(['> idea', '> prototype', '> ship it_']):
+        d.text((180, 410 + k * 50), line, font=f, fill=(150, 220, 160))
+    centred(d, 700, 'CASE COMPETITION', font(SANS_B, 44), (232, 196, 120))
+    centred(d, 770, 'teams of four \u00b7 snacks provided', font(SANS, 26), (190, 190, 205))
+    finish(im, 'p_jazz', 0.22)
+
+for f_ in (hack_day, lost_robot, food_drive, soup, asl, drones, forest, pipe_robots, housing, feedback_sheet):
     f_()
 print('posters in', OUT, sorted(os.listdir(OUT)))

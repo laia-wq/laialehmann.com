@@ -24,7 +24,6 @@ export interface WindowSpec {
   /** canal building group that opens it */
   building: string;
   /** what the view says while you choose (only for more than one window) */
-  hint?: string;
   /** what the street says when you point at it */
   label: string;
   /** every window's play shows (still) before a pick; picking one sets it going */
@@ -162,7 +161,7 @@ export class WindowView {
           ${hits}
         </div>
         ${multi ? `<button class="room-back window-back-float" type="button"><span aria-hidden="true">←</span> back to the street</button>
-        <p class="window-hint">${spec.hint ?? ''}</p>` : ''}
+` : ''}
       </div>
       <aside class="room-panel">
         <button class="room-back" type="button"><span aria-hidden="true">←</span> back to the street</button>
@@ -414,13 +413,13 @@ export class WindowView {
 
 export const WINDOWS: WindowSpec[] = [
   { id: 'shop', building: 'shop', label: 'Squirrels & Seeds', panes: [{ project: 'squirrels-and-seeds', label: 'Squirrels & Seeds', play: boxesPlay }] },
-  { id: 'design', building: 'tall', label: 'Design teams', hint: 'three design teams, three windows. pick one.',
+  { id: 'design', building: 'tall', label: 'Design teams',
     panes: [
       { project: 'warg', label: 'WARG', play: dronePlay },
       { project: 'medtechresolve', label: 'MedTechResolve', play: rescuePlay },
       { project: 'wrl', label: 'Waterloo Reality Labs', play: vrPlay },
     ] },
-  { id: 'firsts', building: 'boat', label: 'Where it started', hint: 'my first three projects. pick a window.',
+  { id: 'firsts', building: 'boat', label: 'Where it started',
     panes: [
       { project: 'forest-loss', label: 'Forest Loss Detection', play: forestPlay },
       { project: 'physics-engine', label: '2D Physics Engine', play: physicsPlay },
@@ -429,13 +428,13 @@ export const WINDOWS: WindowSpec[] = [
   { id: 'robot', building: 'tall', label: 'Sink-finding robot', panes: [{ project: 'brita-robot', label: 'Sink-finding robot', play: robotPlay }] },
   { id: 'watif', building: 'shop', label: 'Waterloo API + WatIf', panes: [{ project: 'watif', label: 'Waterloo API + WatIf', play: calendarPlay }] },
   { id: 'saas', building: 'shop', label: 'SaaS from scratch', panes: [{ project: 'saas', label: 'SaaS from scratch', play: blocksPlay }] },
-  { id: 'lilies', building: 'corner', label: 'Lilies & Rain, Lilies & Fire', hint: 'two lilies. the bay for rain, the window beside it for fire.', scene: 'lilies',
+  { id: 'lilies', building: 'corner', label: 'Lilies & Rain, Lilies & Fire', scene: 'lilies',
     panes: [
       { project: 'lily-and-rain', label: 'Lilies & Rain', play: rainPlay },
       { project: 'lily-and-rain', label: 'Lilies & Rain', play: rainPlay },
       { project: 'lily-and-fire', label: 'Lilies & Fire', play: firePlay },
     ] },
-  { id: 'community', building: 'bakery', label: 'Community', steam: true, hint: 'two windows: north vancouver, and the student union. pick one.',
+  { id: 'community', building: 'bakery', label: 'Community', steam: true,
     panes: [
       { project: 'community', label: 'Community Work in North Vancouver', play: servePlay },
       { project: 'wusa', label: 'WUSA Advocacy Committee', play: votePlay },
