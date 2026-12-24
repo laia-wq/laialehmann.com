@@ -315,6 +315,38 @@ export const projects: Project[] = [
     object: 'compass',
   },
   {
+    id: 'pipe-swarm',
+    title: "Pipe-Exploring Robot Swarm",
+    status: 'in-progress',
+    summary: "Small, simple robots that go into underground pipes through one opening, explore every branch on their own, and come back with a map and video.",
+    body: [
+      "Small, simple robots that go into underground pipes through one opening, explore the branches on their own, and come back with a map and video of what's inside.",
+    ],
+    lead: "I'm building a team of small, simple robots that go into underground pipes through one opening, explore the branches on their own, and come back with a map and video of what's inside.",
+    sections: [
+      {
+        heading: 'The problem',
+        text: [
+          "Cities and inspection companies need to know what's going on inside their pipes, but a lot of a network is hard to reach today. Pipes branch, narrow and turn, and anything that goes in has to come back out.",
+        ],
+      },
+      {
+        heading: 'Where I am',
+        text: [
+          "I'm building a working demo now. The first goal is one robot that can explore a test pipe and find its way back out by itself. More robots come after that, splitting up the branches between them.",
+        ],
+      },
+      {
+        heading: "What's next",
+        text: [
+          "I plan to start a design team focused on making the best version of the robot: 3D-printing the parts, and finding ways to make it smaller and move more efficiently. The aim is a version good enough to take to investors.",
+        ],
+        callout: true,
+      },
+    ],
+    object: 'blocks',
+  },
+  {
     id: 'brita-robot',
     title: 'Sink-finding robot',
     status: 'in-progress',

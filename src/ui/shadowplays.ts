@@ -674,6 +674,79 @@ export const robotPlay: Play = (svg, PW) => {
 };
 
 // ---------------------------------------------------------------- desk scenes
+/** The pipe robots: a cut-away of pipes, maze-like, with little robots
+ *  rolling round their own loops at an even pace, headlights on, wheels
+ *  turning, climbing the risers and coming back round. One smooth loop. */
+export const swarmPlay: Play = (svg, PW) => {
+  const { room, sx } = stage(svg, PW);
+  // orthogonal loops with rounded corners
+  const rounded = (pts: [number, number][], r: number) => {
+    const n = pts.length; let d = '';
+    for (let i = 0; i < n; i++) {
+      const p0 = pts[(i + n - 1) % n], p1 = pts[i], p2 = pts[(i + 1) % n];
+      const a = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), b = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+      const ra = Math.min(r, a / 2) / a, rb = Math.min(r, b / 2) / b;
+      const s0 = [p1[0] + (p0[0] - p1[0]) * ra, p1[1] + (p0[1] - p1[1]) * ra], s1 = [p1[0] + (p2[0] - p1[0]) * rb, p1[1] + (p2[1] - p1[1]) * rb];
+      d += `${i ? 'L' : 'M'} ${s0[0]} ${s0[1]} Q ${p1[0]} ${p1[1]} ${s1[0]} ${s1[1]} `;
+    }
+    return d + 'Z';
+  };
+  const loops: { pts: [number, number][]; bots: number; laps: number }[] = [
+    { pts: [[26, 58], [132, 58], [132, 118], [84, 118], [84, 168], [26, 168]], bots: 2, laps: 1 },
+    { pts: [[170, 46], [274, 46], [274, 150], [222, 150], [222, 98], [170, 98]], bots: 1, laps: 1 },
+    { pts: [[34, 218], [122, 218], [122, 276], [160, 276], [160, 364], [34, 364]], bots: 2, laps: 1 },
+    { pts: [[192, 200], [272, 200], [272, 372], [200, 372], [200, 304], [234, 304], [234, 252], [192, 252]], bots: 1, laps: 1 },
+  ];
+  // dead ends and the one opening from the street, for the maze look
+  const stubs = 'M 58 58 L 58 0 M 132 92 L 156 92 M 248 46 L 248 22 M 84 168 L 84 196 M 122 246 L 96 246 M 160 330 L 186 330 M 272 300 L 296 300 M 222 124 L 196 124';
+  const bore = el('g', { opacity: 0.32 }, room);
+  el('path', { d: stubs, fill: 'none', 'stroke-width': 20 }, bore);
+  const paths = loops.map((L) => { const d = rounded(L.pts, 14); el('path', { d, fill: 'none', 'stroke-width': 20 }, bore); return d; });
+  // measure each loop once (a hidden path), then sample positions along it
+  const probe = el('path', { d: '', fill: 'none', stroke: 'none' }, svg);
+  const tracks = paths.map((d) => { probe.setAttribute('d', d); const len = (probe as SVGPathElement).getTotalLength();
+    const N = 400; const pts = Array.from({ length: N + 1 }, (_, k) => { const q = (probe as SVGPathElement).getPointAtLength((k / N) * len); return [q.x, q.y] as [number, number]; });
+    return { len, pts }; });
+  probe.remove();
+  const at = (tr: { pts: [number, number][] }, u: number): [number, number] => {
+    const f = (((u % 1) + 1) % 1) * (tr.pts.length - 1), i = Math.floor(f), w = f - i;
+    const a = tr.pts[i], b = tr.pts[Math.min(i + 1, tr.pts.length - 1)];
+    return [lerp(a[0], b[0], w), lerp(a[1], b[1], w)];
+  };
+  type Bot = { g: SVGGElement; wheels: SVGGElement[]; lamp: SVGCircleElement; tr: number; off: number; laps: number; dir: number };
+  const bots: Bot[] = [];
+  loops.forEach((L, li) => {
+    for (let k = 0; k < L.bots; k++) {
+      const g = el('g', {}, room) as SVGGElement;
+      el('rect', { x: -9, y: -6, width: 18, height: 9, rx: 3, stroke: 'none' }, g);
+      el('path', { d: 'M 9 -3 L 12 -3 L 12 1 L 9 1 Z', stroke: 'none' }, g);   // camera nose
+      const wheels = [-5, 5].map((wx) => { const w = el('g', {}, g) as SVGGElement; el('circle', { cx: 0, cy: 0, r: 3.4, stroke: 'none' }, w);
+        el('path', { d: 'M -3.4 0 L 3.4 0', 'stroke-width': 0.8, stroke: '#3a2416' }, w); w.dataset.x = String(wx); return w; });
+      const lamp = el('circle', { r: 1.5, fill: '#ffe7b8', stroke: 'none' }, svg) as SVGCircleElement;
+      bots.push({ g, wheels, lamp, tr: li, off: k / L.bots + li * 0.13, laps: L.laps, dir: li % 2 ? -1 : 1 });
+    }
+  });
+  const LOOP = 18;
+  return (time: number) => {
+    const t = (time % LOOP) / LOOP;
+    for (const b of bots) {
+      const tr = tracks[b.tr];
+      const u = b.off + b.dir * t * b.laps;
+      const p = at(tr, u), q = at(tr, u + b.dir * 0.004);
+      // lean the body along the pipe (in unscaled space, so the angle is true on screen)
+      const ang = (Math.atan2(q[1] - p[1], (q[0] - p[0]) * sx) * 180) / Math.PI;
+      b.g.setAttribute('transform', `translate(${p[0]} ${p[1]}) scale(${1 / sx} 1) rotate(${ang}) scale(1.05)`);
+      const roll = (u * tr.len * 18) % 360;
+      b.wheels.forEach((w) => w.setAttribute('transform', `translate(${w.dataset.x} 3.5) rotate(${roll})`));
+      // the headlight: a pinhole of light at the robot's nose
+      const rad = (ang * Math.PI) / 180;
+      const lx = 11.5 * 1.05, ly = -1 * 1.05;
+      b.lamp.setAttribute('cx', String(p[0] * sx + Math.cos(rad) * lx - Math.sin(rad) * ly));
+      b.lamp.setAttribute('cy', String(p[1] + Math.sin(rad) * lx + Math.cos(rad) * ly));
+    }
+  };
+};
+
 function desk(room: Element) {
   el('rect', { x: 120, y: 290, width: 150, height: 10, stroke: 'none' }, room);             // desk top
   el('path', { d: 'M 130 300 L 130 396 M 260 300 L 260 396', fill: 'none', 'stroke-width': 8 }, room);

@@ -17,7 +17,7 @@
 import { projects } from '../content/projects';
 import { projectBody } from './panel';
 import { LilyScene, type LilyPane } from './lilyscene';
-import { boxesPlay, dronePlay, rescuePlay, vrPlay, forestPlay, physicsPlay, signPlay, robotPlay, calendarPlay, blocksPlay, servePlay, votePlay, rainPlay, firePlay, type Play } from './shadowplays';
+import { boxesPlay, dronePlay, rescuePlay, vrPlay, forestPlay, physicsPlay, signPlay, robotPlay, swarmPlay, calendarPlay, blocksPlay, servePlay, votePlay, rainPlay, firePlay, type Play } from './shadowplays';
 
 export interface WindowSpec {
   id: string;
@@ -425,6 +425,7 @@ export const WINDOWS: WindowSpec[] = [
       { project: 'physics-engine', label: '2D Physics Engine', play: physicsPlay },
       { project: 'signwise', label: 'Signwise', play: signPlay },
     ] },
+  { id: 'swarm', building: 'blue', label: 'Pipe-exploring robots', panes: [{ project: 'pipe-swarm', label: 'Pipe-exploring robots', play: swarmPlay }] },
   { id: 'robot', building: 'tall', label: 'Sink-finding robot', panes: [{ project: 'brita-robot', label: 'Sink-finding robot', play: robotPlay }] },
   { id: 'watif', building: 'shop', label: 'Waterloo API + WatIf', panes: [{ project: 'watif', label: 'Waterloo API + WatIf', play: calendarPlay }] },
   { id: 'saas', building: 'shop', label: 'SaaS from scratch', panes: [{ project: 'saas', label: 'SaaS from scratch', play: blocksPlay }] },

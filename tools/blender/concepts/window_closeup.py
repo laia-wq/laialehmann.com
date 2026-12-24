@@ -553,6 +553,9 @@ def zoom_generic(sc, street_cam, G, zid):
     if zid == 'community':
         import detail_kit as DK
         DK.dress_closeup(sc, 'community', (-3.2, -2.5, -2.95, -0.05, 0.1, 1.7))
+    if zid == 'swarm':
+        import detail_kit as DK
+        DK.dress_closeup(sc, 'swarm', (4.4, 4.95, 1.6, 3.4, 1.3, 2.6), windows_u=(2.51,))
     if spec.get('frost_dim'):
         frost = frost.copy(); frost.name = 'frosted_dim'
         frost.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.16, 0.12, 0.08, 1)

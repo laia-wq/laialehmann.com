@@ -2172,7 +2172,7 @@ if os.environ.get('LIST_PANES'):
             hi = [max((o.matrix_world @ Vector(c))[i] for c in o.bound_box) for i in range(3)]
             c = Vector([(a + b) / 2 for a, b in zip(lo, hi)])
             v = world_to_camera_view(sc, cam, c)
-            rows.append({'n': o.name, 'c': [round(x, 2) for x in c], 'px': [round(v.x, 4), round(1 - v.y, 4)]})
+            rows.append({'n': o.name, 'c': [round(x, 2) for x in c], 'px': [round(v.x, 4), round(1 - v.y, 4)], 'm': o.active_material.name if o.active_material else '-'})
     _json.dump(rows, open(os.environ['LIST_PANES'], 'w'))
     print('PANES', len(rows))
 if os.environ.get('ZOOM_INDEX'):

@@ -263,7 +263,16 @@ def dress_closeup(sc, kind, region, windows_u=(), shutter_paint=None):
                 swap_material([o], R_.choice(clays))
                 if not any(md.type == 'BEVEL' for md in o.modifiers):
                     md = o.modifiers.new('chip', 'BEVEL'); md.width = 0.004; md.segments = 2
-    if kind in ('design', 'shop'):
+    if kind == 'swarm':
+        # the blue house: old lime plaster in the wall's own colour, stone sill and lintel
+        walls = [o for o in objs if base(o) == 'C']
+        if walls:
+            col = _base_colour(walls[0].active_material, (0.55, 0.45, 0.33))
+            mean = (0.616, 0.48, 0.338)      # the render texture's average (linear)
+            tint = tuple(round(min(4.0, col[i] / mean[i]), 3) for i in range(3))
+            swap_material(walls, BK.pbr('dk_plaster_blue', 'concrete_wall_003', 1.2, tint=tint))
+        swap_material([o for o in objs if base(o) in ('sill', 'lintel', 'string', 'coping') and _inside(o, region)], stone)
+    if kind in ('design', 'shop', 'swarm'):
         shutters = [o for o in objs if base(o) == 'shutter' and _inside(o, region)]
         louvres = [o for o in objs if base(o) == 'louvre']
         for o in shutters:
