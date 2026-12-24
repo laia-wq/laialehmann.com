@@ -1477,7 +1477,7 @@ def gable_end(x, y0, y1, z0, rise, mat, style='sun', side=1):
     stone_f = varied('oculus_stone', (0.55, 0.52, 0.47), 0.05, 0.8)
     if style == 'sun':
         r = rise * 0.2; c = Vector((x + side * 0.015, cy_, z0 + rise * 0.36))
-        cyl('oculus_glass', c, r, 0.02, etched_glass('etch_sun', gcol, 'sun'), verts=40, rot=(0, math.pi / 2, 0))
+        cyl('oculus_glass', c, r, 0.02, stained_glass('rose_glass', gcol), verts=40, rot=(0, math.pi / 2, 0))
         ring = cyl('oculus_frame', c + Vector((side * 0.01, 0, 0)), r + 0.05, 0.05, stone_f, verts=40, rot=(0, math.pi / 2, 0))
         cut(ring, cyl('oculus_hole', c, r, 0.2, None, verts=40, rot=(0, math.pi / 2, 0)))
         for k in range(12):  # sunburst spokes
@@ -1526,6 +1526,59 @@ def etched_glass(name, col, pattern):
     mx.inputs['A'].default_value = (0.06, 0.05, 0.045, 1); mx.inputs['B'].default_value = (*col, 1)
     l.new(fac, mx.inputs['Factor']); l.new(mx.outputs['Result'], b.inputs['Emission Color'])
     b.inputs['Emission Strength'].default_value = 4.5; b.inputs['Base Color'].default_value = (0.05, 0.05, 0.05, 1)
+    return m
+
+
+def stained_glass(name, col):
+    """A rose window: twelve wedges between the spokes and an inner ring, each
+    piece a muted, deep colour (ruby, amber, teal, moss) lit from the room
+    behind, with lead lines and the uneven brightness of old hand-made glass.
+    Kept darker than the plain windows so it adds colour without shouting."""
+    if name in bpy.data.materials: return bpy.data.materials[name]
+    m, n, l, b = node_mat(name)
+    tc = n.new('ShaderNodeTexCoord')
+    sep = n.new('ShaderNodeSeparateXYZ'); l.new(tc.outputs['Generated'], sep.inputs[0])
+    def op(kind, a, bb=None, v=None):
+        q = n.new('ShaderNodeMath'); q.operation = kind
+        if isinstance(a, (int, float)): q.inputs[0].default_value = a
+        else: l.new(a, q.inputs[0])
+        if bb is not None:
+            if isinstance(bb, (int, float)): q.inputs[1].default_value = bb
+            else: l.new(bb, q.inputs[1])
+        return q.outputs[0]
+    x = op('SUBTRACT', sep.outputs['X'], 0.5); y = op('SUBTRACT', sep.outputs['Y'], 0.5)
+    ang = op('ARCTAN2', y, x)                                    # -pi..pi
+    rad = op('MULTIPLY', op('SQRT', op('ADD', op('MULTIPLY', x, x), op('MULTIPLY', y, y))), 2.0)   # 0 centre, 1 rim
+    seg = op('FLOOR', op('MULTIPLY', op('ADD', op('DIVIDE', ang, 2 * math.pi), 1.0), 12.0))       # wedge 0..23
+    outer = op('GREATER_THAN', rad, 0.6)
+    # outer band cycles four colours; the inner ring alternates two, offset
+    pick = op('ADD', op('MULTIPLY', outer, op('DIVIDE', op('MODULO', seg, 4.0), 4.0)),
+              op('MULTIPLY', op('SUBTRACT', 1.0, outer), op('ADD', 0.02, op('DIVIDE', op('MODULO', seg, 2.0), 4.0))))
+    ramp = n.new('ShaderNodeValToRGB'); ramp.color_ramp.interpolation = 'CONSTANT'
+    # mostly honey amber, so it sits with the warm windows; deep ruby and teal as accents
+    cols = [(0.0, (0.62, 0.34, 0.07)), (0.25, (0.36, 0.05, 0.04)), (0.5, (0.62, 0.34, 0.07)), (0.75, (0.05, 0.19, 0.22))]
+    inner_cols = [(0.02, (0.2, 0.28, 0.07)), (0.27, (0.55, 0.28, 0.06))]
+    allc = sorted(cols + inner_cols)
+    els = ramp.color_ramp.elements
+    while len(els) < len(allc): els.new(0.5)
+    for e, (pos, cc) in zip(els, allc): e.position = pos; e.color = (*cc, 1)
+    l.new(pick, ramp.inputs['Fac'])
+    # lead: a ring between the bands and one round the rim
+    lead = op('MAXIMUM', op('LESS_THAN', op('ABSOLUTE', op('SUBTRACT', rad, 0.6)), 0.025), op('GREATER_THAN', rad, 0.95))
+    # old glass: uneven thickness, so uneven brightness
+    no = n.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value = 6; no.inputs['Detail'].default_value = 3
+    l.new(tc.outputs['Generated'], no.inputs['Vector'])
+    var = op('ADD', 0.55, op('MULTIPLY', no.outputs['Fac'], 0.6))
+    k_ = op('MULTIPLY', var, op('SUBTRACT', 1.0, lead))
+    warm = n.new('ShaderNodeMix'); warm.data_type = 'RGBA'; warm.blend_type = 'MULTIPLY'; warm.inputs['Factor'].default_value = 0.35
+    l.new(ramp.outputs['Color'], warm.inputs['A']); warm.inputs['B'].default_value = (*col, 1)
+    em = n.new('ShaderNodeMix'); em.data_type = 'RGBA'; em.blend_type = 'MULTIPLY'; em.inputs['Factor'].default_value = 1.0
+    l.new(warm.outputs['Result'], em.inputs['A'])
+    cmb = n.new('ShaderNodeCombineXYZ'); l.new(k_, cmb.inputs[0]); l.new(k_, cmb.inputs[1]); l.new(k_, cmb.inputs[2])
+    l.new(cmb.outputs[0], em.inputs['B'])
+    l.new(em.outputs['Result'], b.inputs['Emission Color'])
+    b.inputs['Emission Strength'].default_value = 1.5
+    l.new(ramp.outputs['Color'], b.inputs['Base Color']); b.inputs['Roughness'].default_value = 0.25
     return m
 
 
@@ -1989,13 +2042,13 @@ leafy_pot((-3.2, -3.2, 0.28), 'lavender')
 
 # controlled clutter: posters, graffiti, pigeons, rubbish, ladders, a fishing line
 for (W, u, z, w, h) in ((AF, -2.75, 0.75, 0.3, 0.42), (AF, -2.48, 0.62, 0.22, 0.3), (BF, 1.75, 0.75, 0.28, 0.4), (DF, -3.3, 0.7, 0.26, 0.38),
-                        (DS, -1.7, 0.8, 0.3, 0.42), (CS, 1.9, 0.7, 0.26, 0.36), (AS, 1.9, 0.72, 0.3, 0.42)):
+                        (DS, -1.95, 0.8, 0.26, 0.38), (CS, 1.9, 0.7, 0.26, 0.36), (AS, 1.9, 0.72, 0.3, 0.42)):
     worn_poster(W, u, z, w, h)
 graffiti(AF, -4.25, 0.55, 'noor', (0.75, 0.75, 0.72), 0.16, 0.05)
 graffiti(DS, -2.4, 0.5, 'hush', (0.55, 0.2, 0.22), 0.17, -0.04)
 graffiti(CS, 3.3, 0.52, 'K!', (0.3, 0.42, 0.55), 0.2, 0.0)
 graffiti(BF, 0.95, 0.5, 'mira', (0.62, 0.52, 0.28), 0.14, 0.06)
-for (x, y, z, a) in ((-3.0, 3.2, topA + 1.25, 0.4), (-3.25, 3.0, topA + 1.22, 2.0), (0.3, 2.3, topB + 0.36, 1.0), (0.9, 2.3, topB + 0.36, 3.0), (3.6, 0.15, topC + 0.12, 1.5)):
+for (x, y, z, a) in ((0.3, 2.3, topB + 0.36, 1.0), (0.9, 2.3, topB + 0.36, 3.0), (3.6, 0.15, topC + 0.12, 1.5)):
     pigeon(x, y, z, a)
 _b = set(bpy.data.objects.keys()); trash(-4.4, -3.13, 0.28); GROUPS_BIN = set(bpy.data.objects.keys()) - _b   # bin at x -3.95: clear of the chair, the lavender and the lamp
 # an old kitchen chair someone carried out to sit by the water, a cat asleep on it
@@ -2235,10 +2288,17 @@ if os.environ.get('SHOP_PATCH'):
     PD = os.environ['SHOP_PATCH']; os.makedirs(PD, exist_ok=True)
     # PATCH_PTS="x0,x1,y0,y1,z0,z1" picks another box (the houseboat: include
     # its reflection below the water line)
-    bx_ = [float(v) for v in os.environ['PATCH_PTS'].split(',')] if os.environ.get('PATCH_PTS') else [-0.98, -0.18, 1.95, 2.4, 0.3, 1.4]
-    pts = [Vector((x, y, z)) for x in bx_[0:2] for y in bx_[2:4] for z in bx_[4:6]]
-    pbox = EX.crop_border(sc, cam, pts, 10)
-    EX.render_crop(sc, os.path.join(PD, 'lit.png'), pbox, SAMPLES)
+    # several boxes separated by '|' are written as lit_0.png, off_0.png, ...
+    specs = os.environ['PATCH_PTS'].split('|') if os.environ.get('PATCH_PTS') else ['-0.98,-0.18,1.95,2.4,0.3,1.4']
+    pboxes = []
+    for sp_ in specs:
+        bx_ = [float(v) for v in sp_.split(',')]
+        pts = [Vector((x, y, z)) for x in bx_[0:2] for y in bx_[2:4] for z in bx_[4:6]]
+        pboxes.append(EX.crop_border(sc, cam, pts, 10))
+    multi = len(pboxes) > 1
+    nm_ = lambda kind, k: '%s_%d.png' % (kind, k) if multi else kind + '.png'
+    for k, pbox in enumerate(pboxes):
+        EX.render_crop(sc, os.path.join(PD, nm_('lit', k)), pbox, SAMPLES)
     for o in sc.objects:
         if o.type == 'LIGHT' and o.data.type != 'SUN': o.data.energy = 0.0
     for m in bpy.data.materials:
@@ -2249,9 +2309,10 @@ if os.environ.get('SHOP_PATCH'):
                     n.inputs['Emission Strength'].default_value = 0.0
                     for l in list(n.inputs['Emission Strength'].links): m.node_tree.links.remove(l)
                 if n.type == 'EMISSION': n.inputs['Strength'].default_value = 0.0
-    EX.render_crop(sc, os.path.join(PD, 'off.png'), pbox, SAMPLES)
-    _json.dump({'box': pbox, 'size': [sc.render.resolution_x, sc.render.resolution_y]}, open(os.path.join(PD, 'box.json'), 'w'))
-    print('SHOP PATCH', pbox)
+    for k, pbox in enumerate(pboxes):
+        EX.render_crop(sc, os.path.join(PD, nm_('off', k)), pbox, SAMPLES)
+    _json.dump({'box': pboxes[0], 'boxes': pboxes, 'size': [sc.render.resolution_x, sc.render.resolution_y]}, open(os.path.join(PD, 'box.json'), 'w'))
+    print('SHOP PATCH', pboxes)
     sys.exit(0)
 if not WEB_ONLY and not os.environ.get('OFF_ONLY'):
     render(sc, OUT, SAMPLES)

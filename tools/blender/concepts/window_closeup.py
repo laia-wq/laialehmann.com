@@ -317,6 +317,16 @@ def design_windows(sc, street_cam, G):
             if abs(c.x - u) < w / 2 + 0.02 and yf + 0.03 < c.y < yf + 0.8 and z0 - 0.02 < c.z < z0 + h + 0.05:
                 if o.name.split('.')[0] not in ('A', 'shutter', 'louvre'):
                     o.hide_render = True
+    # a flower box under one of these sills goes with its props (design_props
+    # clears the sill); take its trailing ivy too, or it hangs from nothing
+    gone_boxes = [o for o in sc.objects if o.name.split('.')[0] in ('fbox', 'boxflower') and o.hide_render]
+    for o in list(sc.objects):
+        if o.name.split('.')[0] != 'leaf' or o.hide_render: continue
+        p_ = o.matrix_world.translation
+        for u in DP.WIN_U:
+            if abs(p_.x - u) < w / 2 + 0.12 and yf - 0.3 < p_.y < yf + 0.01 and z0 - 0.7 < p_.z < z0 + 0.12:
+                o.hide_render = True
+    print('DESIGN fboxes hidden', len(gone_boxes))
     def arc(name, u, zc, rad, y, depth, thick, mat, n=16):
         for k in range(n):
             a0, a1 = math.pi * k / n, math.pi * (k + 1) / n

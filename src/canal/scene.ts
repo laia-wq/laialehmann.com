@@ -15,8 +15,10 @@
  */
 
 export interface CanalEvents {
-  onHover(group: string | null): void;
-  onSelect(group: string): void;
+  /** Buildings as a whole react only if these are given (the street now
+   *  answers to its project windows alone, handled outside the scene). */
+  onHover?(group: string | null): void;
+  onSelect?(group: string): void;
   /** Where the render sits on screen (CSS px), so overlays can line up with it. */
   onLayout?(rect: { left: number; top: number; width: number; height: number }): void;
 }
@@ -482,11 +484,12 @@ export class CanalScene {
 
   private bind() {
     const el = (this.fallback ?? this.canvas) as HTMLElement;
+    if (!this.events.onHover && !this.events.onSelect) return;
     el.addEventListener('pointermove', (e) => this.setHover(this.groupAt(e.clientX, e.clientY)));
     el.addEventListener('pointerleave', () => this.setHover(null));
     el.addEventListener('click', (e) => {
       const g = this.groupAt(e.clientX, e.clientY);
-      if (g) this.events.onSelect(g);
+      if (g) this.events.onSelect?.(g);
     });
   }
 
@@ -494,7 +497,7 @@ export class CanalScene {
     if (g === this.hover) return;
     this.hover = g;
     ((this.fallback ?? this.canvas) as HTMLElement).style.cursor = g ? 'pointer' : '';
-    this.events.onHover(g);
+    this.events.onHover?.(g);
     if (!this.motion) this.draw();
   }
 

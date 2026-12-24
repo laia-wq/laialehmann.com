@@ -356,11 +356,47 @@ export const projects: Project[] = [
   },
   {
     id: 'medtechresolve',
-    title: 'MedTechResolve',
+    title: "Swimmer Detection for a Rescue Boat",
     status: 'team',
-    summary: 'Detecting swimmers in distress with YOLO26n.',
-    body: ['Building swimmer drowning detection with YOLO26n.'],
-    stack: ['YOLO26n'],
+    summary: "Testing whether an off-the-shelf detector can find people in the water, then running it on a robot.",
+    lead: "I'm on a university robotics team building a boat that can find a person in trouble in the water and help them. My part is the vision side: finding out whether a standard object detector can spot swimmers well enough to rely on, then getting one running on the team's test rover so the rest of the system has a person to steer toward. I wanted a real number before the team built anything on top of it.",
+    body: [],
+    sections: [
+      {
+        heading: "The problem",
+        text: ["Off-the-shelf detectors learn mostly from photos of people on land, taken fairly close. A swimmer seen from a boat is often just a head, partly underwater and far away. Nobody on the team knew how big that gap was."],
+      },
+      {
+        heading: "What I did",
+        text: ["I built a test set of 294 photos with 734 people in the water, mostly from public datasets plus 14 open-water photos a teammate took, and cleaned up the labels before measuring anything. I scored YOLO26 in three sizes at every confidence threshold from 5% to 95%, split by how big each person is in the frame. I tried fine-tuning it on swimmer data, and wrote the guide a teammate used to collect a second training set of 546 images. On the rover, I brought the camera driver over from the boat's code and wrote a node that runs YOLO on the live feed."],
+      },
+      {
+        heading: "What I found",
+        text: [
+          "At its default threshold, the smallest model found 175 of the 734 people (24%), and 73% of its detections were real. Distance mattered most: it found 38% of people filling a large part of the frame and none of the smallest. The team asked about stricter thresholds, and at 70% precision rose to 90% but recall fell to 6%. Bigger models helped a bit, reaching 33% and 38% recall, but took 131 and 457 ms per image on a laptop CPU against 43 ms. None of them fixed far-away swimmers.",
+          "My first fine-tune made things worse, dropping recall from 24% to 5%. On its own validation set it looked great (mAP50 of 0.89), but it had only trained on small, distant people, so it stopped recognising close ones. It went from finding 13 of the 14 open-water swimmers to none. What I took from it: a validation score only means something if the validation data looks like the real job.",
+        ],
+      },
+      {
+        heading: "How it's built",
+        text: ["It's Python, Ultralytics YOLO26 and ROS 2 Humble on an Orange Pi 5 Plus."],
+        kind: "steps",
+        list: [
+          "The evaluation script matches detections to labels at IoU 0.5 and reports recall, precision and F1 per threshold and size group, so every number here comes from one CSV.",
+          "The second fine-tune freezes the first 10 layers, keeps the original output head and lowers the learning rate. It also masks out beach-goers one dataset left unlabelled, which had taught the first model that ordinary people are background.",
+          "The YOLO node keeps only the newest camera frame and runs the model in its own thread, so a slow model skips frames instead of falling behind.",
+          "Detections are stamped with the time the photo was taken, so they can be matched with LiDAR scans later.",
+          "Ubuntu's OpenCV on the Pi needs an older NumPy than Ultralytics, so the camera and YOLO nodes run in separate Python environments from one launch file.",
+          "The detection logic has no ROS imports, so its 11 unit tests run on a laptop without the robot.",
+        ],
+      },
+      {
+        heading: "Where it stands",
+        callout: true,
+        text: ["The camera node is merged and running on the rover. The YOLO node is merged too, and it passes its tests on my laptop, but it hasn't run on the Pi yet, so I don't have a real frame rate. The second fine-tune and the new training set haven't been tried. My results showed the team we need our own video filmed from boat height, and that's next."],
+      },
+    ],
+    stack: ["Python", "Ultralytics YOLO26", "ROS 2 Humble", "Orange Pi 5 Plus"],
     object: 'swimmer',
   },
   {

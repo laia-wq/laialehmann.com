@@ -880,15 +880,12 @@ export const servePlay: Play = (svg, PW) => {
 
 // ---------------------------------------------------------------- WUSA advocacy committee
 /** Listening to a student. Two people sit across a small table with mugs.
- *  The student explains a problem with big, clear gestures: hands open,
- *  counting points off on a finger, a hand to the chest, a shrug. The
- *  committee member nods along, then leans in and writes it down on a
- *  notepad, looks up and asks something with an open hand, writes again,
- *  and turns the pad round to show what they've noted. The student nods,
- *  points at it, and starts on the next thing. */
+ *  The student talks, calmly, one hand moving a little as they explain; the
+ *  committee member writes it down on a notepad, looks up now and then to
+ *  nod, and goes back to writing. One quiet loop, nothing sudden. */
 export const votePlay: Play = (svg, PW) => {
   const { room: room0 } = stage(svg, PW);
-  // drawn larger than the other plays, so the gestures read through the glass
+  // drawn larger than the other plays, so the two of them read through the glass
   const room = el('g', { transform: 'translate(150 396) scale(1.24) translate(-150 -396)' }, room0);
   // a small round table, a mug each side
   el('rect', { x: 104, y: 288, width: 92, height: 8, rx: 2, stroke: 'none' }, room);
@@ -900,73 +897,27 @@ export const votePlay: Play = (svg, PW) => {
   el('path', { d: 'M 222 300 L 276 300 M 228 300 L 228 396 M 270 300 L 270 396 M 274 300 L 280 214', fill: 'none', 'stroke-width': 6 }, room);
   const student = person(room, { hair: 'curly', build: 1.05 });
   const member = person(room, { hair: 'bun', height: 1.0 });
-  const pad = el('path', { stroke: 'none' }, room);
-  const lines = el('path', { fill: 'none', 'stroke-width': 1.3, stroke: '#f2e2c4', opacity: 0.55 }, room);
+  // the notepad lies flat on the table in front of the member
+  el('path', { d: 'M 155 286 L 181 286 L 178 283 L 158 283 Z', stroke: 'none' }, room);
   const pen = el('path', { fill: 'none', 'stroke-width': 2.6 }, room);
-  const SX = 54, MX = 246, LOOP = 16;
+  const SX = 54, MX = 246, LOOP = 10;
+  const wave = (t: number, period: number) => 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / period);   // 0..1..0, loops cleanly
   return (time: number) => {
     const t = time % LOOP;
-    // ---- the student: explains (0-4.6), waits while it's written, answers (7.2-9), points at the pad (11-12.4), starts again
-    const explain = t < 4.8 || t > 14.6 ? 1 : 0;
-    const k = t % 4.8;   // beats within the explanation
-    let sh: [number, number] = [SX + 36, 284], sh2: [number, number] = [SX + 26, 287], slook = -0.02, slean = 3;
-    if (explain) {
-      if (k < 1.2) {            // both hands open, palms out: "the thing is..."
-        const o = seg(k, 0, 0.4) * (1 - seg(k, 1.0, 1.2));
-        sh = [lerp(SX + 36, SX + 58, o), lerp(284, 224 + Math.sin(time * 5) * 4, o)];
-        sh2 = [lerp(SX + 26, SX + 46, o), lerp(287, 232, o)];
-        slook = 0.12 * o;
-      } else if (k < 2.6) {     // counting points off on a raised finger, one, two
-        const o = seg(k, 1.2, 1.5) * (1 - seg(k, 2.4, 2.6));
-        const tap = Math.abs(Math.sin((k - 1.5) * Math.PI * 1.6)) * 6;
-        sh = [lerp(SX + 36, SX + 54, o), lerp(284, 204 - tap, o)];
-        sh2 = [lerp(SX + 26, SX + 48, o), lerp(287, 222, o)];
-        slean = 3 + 3 * o; slook = 0.06 * o;
-      } else if (k < 3.6) {     // a hand to the chest: "it's been hard for me"
-        const o = seg(k, 2.6, 2.9) * (1 - seg(k, 3.4, 3.6));
-        sh = [lerp(SX + 36, SX + 14, o), lerp(284, 222, o)];
-        slook = -0.18 * o;
-      } else {                  // a shrug, both hands up and out
-        const o = seg(k, 3.6, 3.9) * (1 - seg(k, 4.5, 4.8));
-        sh = [lerp(SX + 36, SX + 40, o), lerp(284, 222, o)];
-        sh2 = [lerp(SX + 26, SX - 2, o), lerp(287, 224, o)];
-        slook = 0.2 * o;
-      }
-    }
-    const answer = seg(t, 7.2, 7.5) * (1 - seg(t, 8.8, 9.1));
-    if (answer > 0.01) { sh = [lerp(SX + 36, SX + 56, answer), lerp(284, 244 + Math.sin(time * 6) * 4, answer)]; slook = 0.08 * answer; }
-    const lean = seg(t, 10.6, 11.0) * (1 - seg(t, 12.6, 13.0));
-    const nodS = t > 11 && t < 12.6 ? Math.sin((t - 11) * 9) * 0.1 : 0;
-    if (lean > 0.01) { sh = [lerp(SX + 36, 140, lean), lerp(284, 266, lean)]; slean = 3 + 7 * lean; slook = -0.15 * lean + nodS; }
-    student({ x: SX, face: 1, walk: 0, ph: 0, sit: true, hipY: 300, lean: slean, look: slook, hand: sh, hand2: sh2 });
-    // ---- the committee member: nods along, writes, asks, writes, shows the pad
-    const write1 = seg(t, 4.8, 5.1) * (1 - seg(t, 6.9, 7.2));
-    const ask = seg(t, 6.9, 7.2) * (1 - seg(t, 7.4, 7.6));
-    const write2 = seg(t, 8.9, 9.2) * (1 - seg(t, 10.1, 10.4));
-    const show = seg(t, 10.2, 10.7) * (1 - seg(t, 12.8, 13.3));
-    const writing = Math.max(write1, write2);
-    const nod = (t < 4.8 || t > 13.3) ? Math.max(0, Math.sin(time * 3.2)) * 0.12 : 0;
-    // the pad rests on the table in front of them; while writing the pen moves along a line
-    const scrib = (t * 2.2) % 1;
-    let mh: [number, number] = [MX - 38, 286], mh2: [number, number] = [MX - 70, 284];   // front hand on the table, pen hand near the pad
-    if (writing > 0.01) mh2 = [lerp(MX - 70, 172 + scrib * 12, writing), lerp(284, 283 - Math.abs(Math.sin(time * 18)) * 2, writing)];
-    if (ask > 0.01) mh = [lerp(MX - 38, MX - 70, ask), lerp(286, 232, ask)];
-    if (answer > 0.01) mh = [MX - 40, 286];
-    let px = 168, py = 286, prot = 0;            // the pad
-    if (show > 0.01) {
-      mh = [lerp(MX - 38, 186, show), lerp(286, 236, show)];
-      mh2 = [lerp(MX - 70, 172, show), lerp(284, 240, show)];
-      px = lerp(168, 168, show); py = lerp(286, 240, show); prot = -70 * show;
-    }
-    member({ x: MX, face: -1, walk: 0, ph: 0, sit: true, hipY: 300, lean: 3 + writing * 6 + show * 3, look: writing > 0.3 ? -0.32 : ask > 0.3 ? 0.08 : show > 0.3 ? -0.05 : nod - 0.02, hand: mh, hand2: mh2 });
-    // the pad: flat on the table, or held up and turned towards the student
-    const w = 26, hgt = lerp(3, 30, show);
-    pad.setAttribute('d', `M ${px - w / 2} ${py} L ${px + w / 2} ${py} L ${px + w / 2 + (show > 0.01 ? 0 : -3)} ${py - hgt} L ${px - w / 2 + (show > 0.01 ? 0 : 3)} ${py - hgt} Z`);
-    pad.setAttribute('transform', prot ? `rotate(${prot * 0.05} ${px} ${py})` : '');
-    lines.setAttribute('d', show > 0.6 ? `M ${px - 9} ${py - 22} l 18 0 M ${px - 9} ${py - 16} l 14 0 M ${px - 9} ${py - 10} l 17 0` : '');
-    // the pen in the writing hand
-    const ph_ = writing > 0.01 ? mh2 : null;
-    set(pen, ph_ ? `M ${ph_[0]} ${ph_[1]} l 6 -14` : `M ${MX - 74} ${284} l 4 -12`);
+    // ---- the student talks: one hand lifts a little and settles, twice a loop
+    const g = ease(wave(t, 5));
+    const talk = Math.sin((2 * Math.PI * t) / 1.25);
+    const sh: [number, number] = [lerp(SX + 36, SX + 50, g), lerp(284, 262 + talk * 2, g)];
+    student({ x: SX, face: 1, walk: 0, ph: 0, sit: true, hipY: 300, lean: 4, look: 0.03 + talk * 0.025, hand: sh, hand2: [SX + 26, 287] });
+    // ---- the member writes, looks up to nod once, then writes again
+    const up = seg(t, 5.8, 6.4) * (1 - seg(t, 8.0, 8.6));
+    const nod = up * Math.max(0, Math.sin(((t - 6.2) / 1.6) * 2 * Math.PI)) * 0.1;
+    const line = (t / 1.25) % 1;                                   // the pen runs along a line, then back for the next
+    const back = line > 0.85 ? (line - 0.85) / 0.15 : 0;
+    const px = lerp(160 + (line < 0.85 ? line / 0.85 : 1 - back) * 14, 166, up);
+    const py = 283 - (1 - up) * Math.abs(Math.sin(time * 11)) * 1.2;
+    member({ x: MX, face: -1, walk: 0, ph: 0, sit: true, hipY: 300, lean: lerp(8, 4, up), look: lerp(-0.3, 0.02, up) + nod, hand: [MX - 38, 286], hand2: [px, py] });
+    set(pen, `M ${px} ${py} l 6 -14`);
   };
 };
 

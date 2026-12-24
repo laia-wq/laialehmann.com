@@ -6,7 +6,6 @@ import { person, projects } from './content/projects';
 import { Panel, projectBody } from './ui/panel';
 import { drawSignature } from './ui/signature';
 import { RoomView } from './ui/room';
-import { roomForBuilding } from './content/rooms';
 import { WindowView, zoomAt, loadZoomIndex, quadsFor, type WindowSpec } from './ui/windowview';
 
 type Mode = 'scene' | '2d';
@@ -43,13 +42,6 @@ function boot2D() {
   app.innerHTML = `<main id="content">${note}${renderIndex()}</main>`;
 }
 
-const GROUP_NAMES: Record<string, string> = {
-  tall: 'The tall brick house',
-  shop: 'The corner shop',
-  corner: 'The blue-shuttered house',
-  bakery: 'The bakery',
-  boat: 'The houseboat',
-};
 
 /** Rooms in the canal scene and the projects each one holds (rooms open later). */
 const ROOMS: { room: string; where: string; ids: string[] }[] = [
@@ -193,22 +185,6 @@ async function bootScene() {
     if (z) { e.stopPropagation(); e.preventDefault(); openZoom(z); }
   }, true);
   const scene = new CanalScene(stage, {
-    onHover(g) {
-      if (pointed) return;     // a window's own label wins over its building's
-      label.textContent = g ? GROUP_NAMES[g] ?? '' : '';
-      label.classList.toggle('is-on', !!g);
-    },
-    onSelect(g) {
-      const room = roomForBuilding(g);
-      if (!room) { openSheet('projects'); return; }
-      // lean in towards the building, then the room opens
-      const c = scene.groupCenter(g);
-      if (c) { const r = stage.getBoundingClientRect(); stage.style.transformOrigin = `${c.x - r.left}px ${c.y - r.top}px`; }
-      app.classList.add('is-entering');
-      label.classList.remove('is-on');
-      setTimeout(() => { roomView.open(room).catch((err) => { console.error(err); app.classList.remove('is-entering'); }); }, 380);
-      live.textContent = `${room.name}.`;
-    },
     onLayout() {    },
   });
   const roomView = new RoomView(app);
