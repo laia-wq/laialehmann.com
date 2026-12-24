@@ -699,9 +699,9 @@ export const swarmPlay: Play = (svg, PW) => {
   ];
   // dead ends and the one opening from the street, for the maze look
   const stubs = 'M 58 58 L 58 0 M 132 92 L 156 92 M 248 46 L 248 22 M 84 168 L 84 196 M 122 246 L 96 246 M 160 330 L 186 330 M 272 300 L 296 300 M 222 124 L 196 124';
-  const bore = el('g', { opacity: 0.32 }, room);
-  el('path', { d: stubs, fill: 'none', 'stroke-width': 20 }, bore);
-  const paths = loops.map((L) => { const d = rounded(L.pts, 14); el('path', { d, fill: 'none', 'stroke-width': 20 }, bore); return d; });
+  const bore = el('g', { opacity: 0.2 }, room);
+  el('path', { d: stubs, fill: 'none', 'stroke-width': 26 }, bore);
+  const paths = loops.map((L) => { const d = rounded(L.pts, 16); el('path', { d, fill: 'none', 'stroke-width': 26 }, bore); return d; });
   // measure each loop once (a hidden path), then sample positions along it
   const probe = el('path', { d: '', fill: 'none', stroke: 'none' }, svg);
   const tracks = paths.map((d) => { probe.setAttribute('d', d); const len = (probe as SVGPathElement).getTotalLength();
@@ -713,7 +713,7 @@ export const swarmPlay: Play = (svg, PW) => {
     const a = tr.pts[i], b = tr.pts[Math.min(i + 1, tr.pts.length - 1)];
     return [lerp(a[0], b[0], w), lerp(a[1], b[1], w)];
   };
-  type Bot = { g: SVGGElement; wheels: SVGGElement[]; lamp: SVGCircleElement; tr: number; off: number; laps: number; dir: number };
+  type Bot = { g: SVGGElement; wheels: SVGGElement[]; lamp: SVGCircleElement; beam: SVGPathElement; tr: number; off: number; laps: number; dir: number };
   const bots: Bot[] = [];
   loops.forEach((L, li) => {
     for (let k = 0; k < L.bots; k++) {
@@ -722,11 +722,12 @@ export const swarmPlay: Play = (svg, PW) => {
       el('path', { d: 'M 9 -3 L 12 -3 L 12 1 L 9 1 Z', stroke: 'none' }, g);   // camera nose
       const wheels = [-5, 5].map((wx) => { const w = el('g', {}, g) as SVGGElement; el('circle', { cx: 0, cy: 0, r: 3.4, stroke: 'none' }, w);
         el('path', { d: 'M -3.4 0 L 3.4 0', 'stroke-width': 0.8, stroke: '#3a2416' }, w); w.dataset.x = String(wx); return w; });
-      const lamp = el('circle', { r: 1.5, fill: '#ffe7b8', stroke: 'none' }, svg) as SVGCircleElement;
-      bots.push({ g, wheels, lamp, tr: li, off: k / L.bots + li * 0.13, laps: L.laps, dir: li % 2 ? -1 : 1 });
+      const beam = el('path', { fill: '#fff0c8', stroke: 'none', opacity: 0.55 }, svg) as SVGPathElement;
+      const lamp = el('circle', { r: 1.8, fill: '#fff3d6', stroke: 'none' }, svg) as SVGCircleElement;
+      bots.push({ g, wheels, lamp, beam, tr: li, off: k / L.bots + li * 0.13, laps: L.laps, dir: li % 2 ? -1 : 1 });
     }
   });
-  const LOOP = 18;
+  const LOOP = 18, SC = 1.45;
   return (time: number) => {
     const t = (time % LOOP) / LOOP;
     for (const b of bots) {
@@ -735,14 +736,19 @@ export const swarmPlay: Play = (svg, PW) => {
       const p = at(tr, u), q = at(tr, u + b.dir * 0.004);
       // lean the body along the pipe (in unscaled space, so the angle is true on screen)
       const ang = (Math.atan2(q[1] - p[1], (q[0] - p[0]) * sx) * 180) / Math.PI;
-      b.g.setAttribute('transform', `translate(${p[0]} ${p[1]}) scale(${1 / sx} 1) rotate(${ang}) scale(1.05)`);
+      b.g.setAttribute('transform', `translate(${p[0]} ${p[1]}) scale(${1 / sx} 1) rotate(${ang}) scale(${SC})`);
       const roll = (u * tr.len * 18) % 360;
       b.wheels.forEach((w) => w.setAttribute('transform', `translate(${w.dataset.x} 3.5) rotate(${roll})`));
       // the headlight: a pinhole of light at the robot's nose
       const rad = (ang * Math.PI) / 180;
-      const lx = 11.5 * 1.05, ly = -1 * 1.05;
+      const lx = 11.5 * SC, ly = -1 * SC;
       b.lamp.setAttribute('cx', String(p[0] * sx + Math.cos(rad) * lx - Math.sin(rad) * ly));
       b.lamp.setAttribute('cy', String(p[1] + Math.sin(rad) * lx + Math.cos(rad) * ly));
+      // a short cone of light ahead, clipped to the bore
+      const ox = p[0] * sx + Math.cos(rad) * lx - Math.sin(rad) * ly, oy = p[1] + Math.sin(rad) * lx + Math.cos(rad) * ly;
+      const far = 16, half = 0.42;
+      const e1 = [ox + Math.cos(rad - half) * far, oy + Math.sin(rad - half) * far], e2 = [ox + Math.cos(rad + half) * far, oy + Math.sin(rad + half) * far];
+      b.beam.setAttribute('d', `M ${ox} ${oy} L ${e1[0]} ${e1[1]} Q ${ox + Math.cos(rad) * far * 1.15} ${oy + Math.sin(rad) * far * 1.15} ${e2[0]} ${e2[1]} Z`);
     }
   };
 };
