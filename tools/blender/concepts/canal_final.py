@@ -583,6 +583,59 @@ def barge_hull(P, L, W=0.33, deck_mat=None, mat=None):
     return o, sheer_pts, half, sheer
 
 
+def boat_windows(P, d, s_, a, cx, cl, glow, cloths, iron):
+    """The cabin's three windows, built like proper joinery: a painted casing
+    standing proud of the boards with a bead round the opening, glazing bars,
+    a little hood on top and a sloped sill with a drip, brass hinges and a
+    turn-button; under each, a scanned wooden planter on iron brackets, planted
+    with scanned periwinkle trailing over the front."""
+    import boat_kit as BK
+    import window_closeup as WCU
+    R_ = (0, 0, a)
+    paint = WCU.painted_wood('boat_trim', (0.84, 0.79, 0.68))
+    brass = BK.brass_mat()
+    gw, gh = 0.235, 0.19
+    for k in range(3):
+        u = cx - cl / 2 + 0.25 + k * (cl - 0.5) / 2
+        z0 = 0.45
+        box('win_frame', P(u, -0.258, z0), (0.30, 0.012, 0.255), paint, bevel=0.003, rot=R_)
+        box('win_glass', P(u, -0.262, z0), (gw, 0.006, gh), glow, bevel=0, rot=R_)
+        col = cloths[(k * 2 + 1) % 6]
+        box('curtain', P(u - 0.085, -0.263, z0), (0.05, 0.004, gh), varied('curtain%d' % ((k * 2 + 1) % 6), col, 0.06, 0.95), bevel=0, rot=R_)
+        cw = 0.024
+        # the casing: four boards round the opening, standing proud
+        for sg in (-1, 1):
+            box('win_frame', P(u + sg * (gw / 2 + cw / 2), -0.27, z0), (cw, 0.016, gh + 2 * cw), paint, bevel=0.004, rot=R_)
+            box('win_frame', P(u, -0.27, z0 + sg * (gh / 2 + cw / 2)), (gw + 2 * cw, 0.016, cw), paint, bevel=0.004, rot=R_)
+            # a bead just inside it
+            box('win_frame', P(u + sg * (gw / 2 - 0.004), -0.266, z0), (0.008, 0.01, gh), paint, bevel=0.003, rot=R_)
+            box('win_frame', P(u, -0.266, z0 + sg * (gh / 2 - 0.004)), (gw, 0.01, 0.008), paint, bevel=0.003, rot=R_)
+        # glazing bars, four lights
+        box('win_mull', P(u, -0.266, z0), (0.01, 0.01, gh), paint, bevel=0.003, rot=R_)
+        box('win_mull', P(u, -0.266, z0), (gw, 0.01, 0.01), paint, bevel=0.003, rot=R_)
+        # a hood on top: a deep moulding and a thin cap that throws a shadow
+        ht = z0 + gh / 2 + cw
+        box('win_frame', P(u, -0.272, ht + 0.009), (gw + 2 * cw + 0.02, 0.03, 0.018), paint, bevel=0.004, rot=R_)
+        box('win_frame', P(u, -0.275, ht + 0.021), (gw + 2 * cw + 0.034, 0.038, 0.007), paint, bevel=0.002, rot=R_)
+        # the sill, sloped out, with a drip under its nose
+        sb = z0 - gh / 2 - cw
+        sl = box('win_frame', P(u, -0.279, sb - 0.007), (gw + 2 * cw + 0.03, 0.044, 0.014), paint, bevel=0.003, rot=R_)
+        sl.rotation_euler = (Matrix.Rotation(a, 3, 'Z') @ Matrix.Rotation(-0.12, 3, 'X')).to_euler()
+        box('win_frame', P(u, -0.297, sb - 0.016), (gw + 2 * cw + 0.03, 0.006, 0.006), paint, bevel=0.001, rot=R_)
+        # brass: two hinges on the left, a turn-button at the bottom
+        for zz in (z0 + 0.06, z0 - 0.06):
+            box('win_frame', P(u - gw / 2 - 0.002, -0.279, zz), (0.014, 0.004, 0.026), brass, bevel=0.001, rot=R_)
+            cyl('win_frame', P(u - gw / 2 - 0.002, -0.281, zz), 0.0035, 0.028, brass, verts=10)
+        cyl('win_frame', P(u, -0.272, z0 - gh / 2 + 0.012), 0.0055, 0.006, brass, verts=16, rot=(math.pi / 2, 0, a))
+        box('win_frame', P(u, -0.276, z0 - gh / 2 + 0.012), (0.022, 0.004, 0.006), brass, bevel=0.0015, rot=R_)
+        # the planter on two iron brackets, planted up
+        bz = sb - 0.03 - 0.07
+        for sg in (-1, 1):
+            box('win_box', P(u + sg * 0.1, -0.29, bz - 0.004), (0.012, 0.06, 0.008), iron, bevel=0.002, rot=R_)
+            limb(P(u + sg * 0.1, -0.262, bz + 0.04), P(u + sg * 0.1, -0.31, bz - 0.002), 0.003, iron).name = 'win_box'
+        BK.planted_box(BK.frame(P(u, -0.305, bz), -d, -s_), 0.27, 0.075, 0.07, seed=11 + k * 5)
+
+
 def houseboat(x, y, a, L=2.2):
     """Old timber barge: planked hull with tar and algae, tongue-and-groove
     cabin with painted trim, framed windows with curtains, a porthole door,
@@ -592,13 +645,16 @@ def houseboat(x, y, a, L=2.2):
     O = Vector((x, y, 0))
     P = lambda along, side, z: O + d * along + s_ * side + Vector((0, 0, z))
     R_ = (0, 0, a)
-    steel = rusty_steel('barge_steel', (0.07, 0.13, 0.11))
+    import boat_kit as BK
+    NEW = BK.available()     # real textures and scanned models (see boat_kit.py)
+    steel = rusty_steel('barge_steel', (0.07, 0.13, 0.11)) if not NEW else BK.pbr('barge_steel_pbr', 'green_metal_rust', 0.4)
     deckm = wood('deckplanks', (0.42, 0.32, 0.22), 5)
     hull, sheer_pts, half, sheer = barge_hull(P, L, 0.33, deckm, steel)
     # rubbing strake and bulwark cap along the sheer, both sides
     rail = varied('strake_iron', (0.12, 0.1, 0.09), 0.1, 0.6)
     for side, pts in sheer_pts.items():
-        for zoff, r, m_ in ((-0.0, 0.016, wood('gunwale', (0.45, 0.16, 0.11), 6)), (-0.07, 0.014, rail)):
+        gun = wood('gunwale', (0.45, 0.16, 0.11), 6) if not NEW else BK.pbr('gunwale_pbr', 'distressed_painted_planks', 0.2, tint=(0.8, 0.3, 0.22))
+        for zoff, r, m_ in ((-0.0, 0.016, gun), (-0.07, 0.014, rail)):
             cu = bpy.data.curves.new('strake', 'CURVE'); cu.dimensions = '3D'
             sp = cu.splines.new('POLY'); sp.points.add(len(pts) - 1)
             for q, pt in zip(sp.points, pts):
@@ -607,17 +663,17 @@ def houseboat(x, y, a, L=2.2):
             o_ = link(bpy.data.objects.new('strake', cu)); cu.materials.append(m_)
     # rivets along the plating seams on the side that faces the street
     rivet = varied('rivet', (0.16, 0.1, 0.07), 0.15, 0.7)
-    for zr in (0.11, 0.045):
+    for zr in ((0.11, 0.045) if not NEW else ()):
         for j in range(34):
             t = -0.95 + 1.8 * j / 33
             if t > 0.8: continue
             sphere('rivet', P(t * L / 2, -(half(t) + 0.002), zr + 0.06 * max(0.0, (t - 0.3) / 0.7) ** 2), 0.0065, rivet, 6)
-    for j in range(7):   # vertical seams
+    for j in range(7 if not NEW else 0):   # vertical seams
         t = -0.85 + j * 0.27
         for k in range(4):
             sphere('rivet', P(t * L / 2, -(half(t) + 0.002), 0.02 + k * 0.04), 0.0065, rivet, 6)
     # hull portholes below the cabin windows
-    for k in range(3):
+    for k in range(3 if not NEW else 0):
         u = -0.15 - L * 0.3 + 0.25 + k * (L * 0.6 - 0.5) / 2
         tt = 2 * u / L
         pp = P(u, -(half(tt) + 0.004), 0.1)
@@ -664,49 +720,55 @@ def houseboat(x, y, a, L=2.2):
     pn = box('pennant', mp_ + Vector((0, 0, 0.5)) - d * 0.06, (0.12, 0.004, 0.05), varied('pennant', (0.55, 0.2, 0.15), 0.08, 0.9), bevel=0, rot=(0, 0.1, a))
     # cabin: vertical boards, cream trim, framed windows
     cl, cx = L * 0.6, -0.15
-    cabin_w = wood('cabin_boards', (0.36, 0.42, 0.36), 9, axis='Z')
+    cabin_w = wood('cabin_boards', (0.36, 0.42, 0.36), 9, axis='Z') if not NEW else BK.pbr('cabin_planks', 'green_rough_planks', 0.32, rot90=True, tint=(0.9, 1.0, 0.95))
     trim = solid('trim_cream', (0.82, 0.76, 0.62), 0.5)
+    if NEW:
+        import window_closeup as WCU
+        trim = WCU.painted_wood('trim_painted', (0.8, 0.75, 0.62))
     box('cabin', P(cx, 0, 0.42), (cl, 0.5, 0.46), cabin_w, bevel=0.012, rot=R_)
-    for k in range(int(cl / 0.045)):
+    for k in range(int(cl / 0.045) if not NEW else 0):
         box('board', P(cx - cl / 2 + 0.02 + k * 0.045, -0.252, 0.42), (0.008, 0.006, 0.44), solid('board_gap', (0.1, 0.1, 0.09), 0.8), bevel=0, rot=R_)
     for (za, h_) in ((0.2, 0.025), (0.645, 0.03)):
         box('trimband', P(cx, -0.255, za), (cl + 0.02, 0.012, h_), trim, bevel=0, rot=R_)
-    for k in range(3):
-        u = cx - cl / 2 + 0.25 + k * (cl - 0.5) / 2
-        box('win_frame', P(u, -0.258, 0.45), (0.28, 0.012, 0.235), trim, bevel=0.004, rot=R_)
-        box('win_glass', P(u, -0.262, 0.45), (0.235, 0.006, 0.19), glow, bevel=0, rot=R_)
-        box('win_mull', P(u, -0.266, 0.45), (0.012, 0.006, 0.19), trim, bevel=0, rot=R_)
-        box('win_mull', P(u, -0.266, 0.45), (0.235, 0.006, 0.012), trim, bevel=0, rot=R_)
-        col = cloths[(k * 2 + 1) % 6]
-        box('curtain', P(u - 0.085, -0.263, 0.45), (0.05, 0.004, 0.19), varied('curtain%d' % ((k * 2 + 1) % 6), col, 0.06, 0.95), bevel=0, rot=R_)
-        box('win_box', P(u, -0.285, 0.31), (0.26, 0.05, 0.05), wood('winbox', (0.45, 0.16, 0.11), 6), bevel=0.004, rot=R_)
-        box('win_box', P(u, -0.285, 0.336), (0.245, 0.04, 0.004), solid('soil', (0.13, 0.09, 0.06), 0.95), bevel=0, rot=R_)
-        box('win_frame', P(u, -0.27, 0.327), (0.3, 0.03, 0.014), trim, bevel=0.003, rot=R_)          # a proper sill
-        for sg in (-1, 1):   # little iron brackets under the box
-            box('win_box', P(u + sg * 0.09, -0.29, 0.28), (0.01, 0.04, 0.03), iron, bevel=0.002, rot=R_)
-        # the box planted up: stems, leaves, five-petal flowers, ivy trailing over the front
-        leaf_m = solid('wb_leaf', (0.17, 0.33, 0.12), 0.6)
-        rr = random.Random(31 + k)
-        for q in range(7):
-            fc = FLOWERS[(k * 3 + q) % len(FLOWERS)]
-            fm = solid('fl%.2f%.2f' % fc[:2], fc, 0.6)
-            bx = P(u - 0.1 + q * 0.033 + rr.uniform(-0.008, 0.008), -0.285 + rr.uniform(-0.012, 0.012), 0.338)
-            top = bx + Vector((rr.uniform(-0.01, 0.01), rr.uniform(-0.01, 0.01), 0.04 + rr.uniform(0, 0.035)))
-            limb(bx, top, 0.0022, leaf_m).name = 'wb_flower'
-            for j in range(2):   # a pair of leaves on each stem
-                lp = bx.lerp(top, 0.35 + j * 0.25) + s_ * (0.008 * (1 if j else -1))
-                sphere('wb_flower', lp, 0.009, leaf_m, 6, (1.6, 0.5, 0.25))
-            for j in range(5):   # petals round a dark centre
-                aa = j * 2 * math.pi / 5 + q
-                pp = top + d * math.cos(aa) * 0.008 + Vector((0, 0, math.sin(aa) * 0.008)) - s_ * 0.004
-                sphere('wb_flower', pp, 0.0065, fm, 6, (1, 0.5, 1))
-            sphere('wb_flower', top - s_ * 0.006, 0.004, solid('fl_eye', (0.35, 0.22, 0.05), 0.6), 6)
-        for q in range(4):   # ivy spilling over the front edge
-            st = P(u - 0.09 + q * 0.06, -0.31, 0.335)
-            pts = [st + Vector((0.005 * math.sin(j), -0.006 * j, -0.022 * j)) for j in range(5 + q % 2)]
-            for a_, b_ in zip(pts, pts[1:]):
-                limb(a_, b_, 0.0015, leaf_m).name = 'wb_flower'
-                sphere('wb_flower', b_ - s_ * 0.004, 0.007, leaf_m, 6, (1.3, 0.4, 1.0))
+    if NEW:
+        boat_windows(P, d, s_, a, cx, cl, glow, cloths, iron)
+    else:
+        for k in range(3):
+            u = cx - cl / 2 + 0.25 + k * (cl - 0.5) / 2
+            box('win_frame', P(u, -0.258, 0.45), (0.28, 0.012, 0.235), trim, bevel=0.004, rot=R_)
+            box('win_glass', P(u, -0.262, 0.45), (0.235, 0.006, 0.19), glow, bevel=0, rot=R_)
+            box('win_mull', P(u, -0.266, 0.45), (0.012, 0.006, 0.19), trim, bevel=0, rot=R_)
+            box('win_mull', P(u, -0.266, 0.45), (0.235, 0.006, 0.012), trim, bevel=0, rot=R_)
+            col = cloths[(k * 2 + 1) % 6]
+            box('curtain', P(u - 0.085, -0.263, 0.45), (0.05, 0.004, 0.19), varied('curtain%d' % ((k * 2 + 1) % 6), col, 0.06, 0.95), bevel=0, rot=R_)
+            box('win_box', P(u, -0.285, 0.31), (0.26, 0.05, 0.05), wood('winbox', (0.45, 0.16, 0.11), 6), bevel=0.004, rot=R_)
+            box('win_box', P(u, -0.285, 0.336), (0.245, 0.04, 0.004), solid('soil', (0.13, 0.09, 0.06), 0.95), bevel=0, rot=R_)
+            box('win_frame', P(u, -0.27, 0.327), (0.3, 0.03, 0.014), trim, bevel=0.003, rot=R_)          # a proper sill
+            for sg in (-1, 1):   # little iron brackets under the box
+                box('win_box', P(u + sg * 0.09, -0.29, 0.28), (0.01, 0.04, 0.03), iron, bevel=0.002, rot=R_)
+            # the box planted up: stems, leaves, five-petal flowers, ivy trailing over the front
+            leaf_m = solid('wb_leaf', (0.17, 0.33, 0.12), 0.6)
+            rr = random.Random(31 + k)
+            for q in range(7):
+                fc = FLOWERS[(k * 3 + q) % len(FLOWERS)]
+                fm = solid('fl%.2f%.2f' % fc[:2], fc, 0.6)
+                bx = P(u - 0.1 + q * 0.033 + rr.uniform(-0.008, 0.008), -0.285 + rr.uniform(-0.012, 0.012), 0.338)
+                top = bx + Vector((rr.uniform(-0.01, 0.01), rr.uniform(-0.01, 0.01), 0.04 + rr.uniform(0, 0.035)))
+                limb(bx, top, 0.0022, leaf_m).name = 'wb_flower'
+                for j in range(2):   # a pair of leaves on each stem
+                    lp = bx.lerp(top, 0.35 + j * 0.25) + s_ * (0.008 * (1 if j else -1))
+                    sphere('wb_flower', lp, 0.009, leaf_m, 6, (1.6, 0.5, 0.25))
+                for j in range(5):   # petals round a dark centre
+                    aa = j * 2 * math.pi / 5 + q
+                    pp = top + d * math.cos(aa) * 0.008 + Vector((0, 0, math.sin(aa) * 0.008)) - s_ * 0.004
+                    sphere('wb_flower', pp, 0.0065, fm, 6, (1, 0.5, 1))
+                sphere('wb_flower', top - s_ * 0.006, 0.004, solid('fl_eye', (0.35, 0.22, 0.05), 0.6), 6)
+            for q in range(4):   # ivy spilling over the front edge
+                st = P(u - 0.09 + q * 0.06, -0.31, 0.335)
+                pts = [st + Vector((0.005 * math.sin(j), -0.006 * j, -0.022 * j)) for j in range(5 + q % 2)]
+                for a_, b_ in zip(pts, pts[1:]):
+                    limb(a_, b_, 0.0015, leaf_m).name = 'wb_flower'
+                    sphere('wb_flower', b_ - s_ * 0.004, 0.007, leaf_m, 6, (1.3, 0.4, 1.0))
     room_light(tuple(P(cx, 0, 0.45)), 18)
     # end door with a round porthole
     door = P(cx + cl / 2 + 0.005, 0, 0.4)
@@ -714,13 +776,17 @@ def houseboat(x, y, a, L=2.2):
     cyl('porthole', door + d * 0.01 + Vector((0, 0, 0.07)), 0.045, 0.012, glow, verts=16, rot=(0, math.pi / 2, a))
     cyl('porthole_rim', door + d * 0.008 + Vector((0, 0, 0.07)), 0.055, 0.008, brass_d, verts=16, rot=(0, math.pi / 2, a))
     # roof: tar paper, rail, pots, stove pipe, solar? no: a bucket and a chair
-    box('roof', P(cx, 0, 0.67), (cl + 0.08, 0.58, 0.035), corrugated('cabin_roof', (0.2, 0.22, 0.2)), bevel=0.008, rot=R_)
+    box('roof', P(cx, 0, 0.67), (cl + 0.08, 0.58, 0.035), corrugated('cabin_roof', (0.2, 0.22, 0.2)) if not NEW else BK.pbr('cabin_roof_pbr', 'rusty_corrugated_iron', 0.3), bevel=0.008, rot=R_)
     for k in range(6):
         limb(P(cx - cl / 2 + k * cl / 5, -0.27, 0.69), P(cx - cl / 2 + k * cl / 5, -0.27, 0.8), 0.006, brass_d)
     limb(P(cx - cl / 2, -0.27, 0.8), P(cx + cl / 2, -0.27, 0.8), 0.006, brass_d)
     for k in range(4):
         p = P(cx - cl / 2 + 0.15 + k * 0.26, 0.05, 0.69)
         cyl('rpot', p + Vector((0, 0, 0.04)), 0.04, 0.08, varied('ipot', (0.5, 0.28, 0.18), 0.15, 0.8), verts=10)
+        if NEW:   # a periwinkle spilling out of each pot
+            BK.place('periwinkle_plant', 'rplant', BK.frame(p + Vector((0, 0, 0.075)), d, s_) @ Matrix.Rotation(k * 1.7, 4, 'Z'), scale=0.3,
+                     pick=lambda nm, k=k: nm == 'periwinkle_plant_0%d_LOD0' % (k % 6 + 1))
+            continue
         sphere('rplant', p + Vector((0, 0, 0.12)), 0.055, solid('rleaf', (0.16, 0.3, 0.1), 0.7), 10, (1, 1, 1.3))
         if k % 2 == 0:
             fc = FLOWERS[k + 2]; sphere('rflower', p + Vector((0.02, 0, 0.17)), 0.02, solid('fl%.2f%.2f' % fc[:2], fc, 0.6), 8)
@@ -731,26 +797,40 @@ def houseboat(x, y, a, L=2.2):
     for k in range(3):
         sphere('smoke', sp + Vector((k * 0.06, 0, 0.55 + k * 0.15)), 0.05 + k * 0.03, sm, 10)
     # tyre fenders, rope coil, ladder, bow chair and lantern
-    for k in range(3):
+    for k in range(3 if not NEW else 0):
         ty = cyl('tyre', P(-L * 0.3 + k * L * 0.3, -0.37, 0.09), 0.07, 0.035, solid('tyre', (0.04, 0.04, 0.04), 0.7), verts=20, rot=(math.pi / 2, 0, a)); cut(ty, cyl('ty_hole', P(-L * 0.3 + k * L * 0.3, -0.37, 0.09), 0.035, 0.2, None, verts=14, rot=(math.pi / 2, 0, a)))
         limb(P(-L * 0.3 + k * L * 0.3, -0.36, 0.16), P(-L * 0.3 + k * L * 0.3, -0.34, 0.2), 0.004, varied('rope', (0.6, 0.52, 0.38), 0.05, 0.9))
+    if NEW:   # three old car tyres as fenders, each hung on a rope from the gunwale
+        rope = BK.rope_mat()
+        for k in range(3):
+            along = -L * 0.3 + k * L * 0.3
+            hh = half(2 * along / L)
+            c_ = P(along, -(hh + 0.045), 0.085)
+            BK.place('old_tyre', 'tyre', BK.frame(c_, d, s_) @ Matrix.Rotation(0.12 * (k - 1), 4, 'Y') @ Matrix.Rotation(-0.12, 4, 'X'), size=(0.15, None, 0.15), anchor='centre')
+            top = P(along, -(hh + 0.04), 0.155)
+            BK.rope_curve('tyre_rope', [top + s_ * 0.004, top + Vector((0, 0, 0.03)) - s_ * 0.0, P(along, -(hh - 0.01), sheer(2 * along / L) + 0.018), P(along, -(hh - 0.05), sheer(2 * along / L) + 0.012)], 0.006, rope)
     cyl('rope_coil', P(L * 0.38, 0.15, 0.2), 0.08, 0.03, varied('rope', (0.6, 0.52, 0.38), 0.05, 0.9), verts=16)
     for k in range(4):
         box('ladder_rung', P(-L * 0.5 - 0.02, -0.15, 0.03 + k * 0.06), (0.012, 0.16, 0.012), iron, bevel=0, rot=R_)
     box('bow_chair', P(L * 0.36, -0.1, 0.24), (0.18, 0.18, 0.03), timber_h, bevel=0.005, rot=(0, 0.25, a))
     lantern(tuple(P(L * 0.47, 0, 0.32)), 0.6)
     hanging_lanterns(tuple(P(-L * 0.45, 0, 0.95)), tuple(P(cx - cl / 2, -0.1, 0.8)), 2, 0.05)
-    lr = cyl('lifering', P(0.07, -0.27, 0.45), 0.064, 0.026, varied('ring', (0.85, 0.3, 0.2), 0.05, 0.6), verts=24, rot=(math.pi / 2, 0, a)); cut(lr, cyl('lr_hole', P(0.07, -0.27, 0.45), 0.034, 0.2, None, verts=16, rot=(math.pi / 2, 0, a)))
+    if NEW:   # a real, worn lifebuoy on a hook between the windows
+        lc = P(0.07, -0.283, 0.45)
+        BK.place('lifebuoy', 'lifering', BK.frame(lc, d, s_) @ Matrix.Rotation(math.pi, 4, 'Z'), size=(0.13, None, None), anchor='centre')
+        limb(lc + Vector((0, 0, 0.072)) + s_ * 0.02, lc + Vector((0, 0, 0.068)) - s_ * 0.0, 0.003, iron)   # its hook
+    if not NEW:
+        lr = cyl('lifering', P(0.07, -0.27, 0.45), 0.064, 0.026, varied('ring', (0.85, 0.3, 0.2), 0.05, 0.6), verts=24, rot=(math.pi / 2, 0, a)); cut(lr, cyl('lr_hole', P(0.07, -0.27, 0.45), 0.034, 0.2, None, verts=16, rot=(math.pi / 2, 0, a)))
     lc = P(0.07, -0.285, 0.45)
     ringw = solid('ring_white', (0.9, 0.88, 0.82), 0.5)
-    for j in range(4):   # four white quarters and four rope lashings round the ring
+    for j in range(4 if not NEW else 0):   # four white quarters and four rope lashings round the ring
         aa = j * math.pi / 2 + math.pi / 4
         c_ = lc + d * math.cos(aa) * 0.049 + Vector((0, 0, math.sin(aa) * 0.049))
         b_ = box('lifering', c_, (0.034, 0.03, 0.03), ringw, bevel=0.012, rot=(0, -aa + math.pi / 2, a))
         aa2 = aa + math.pi / 4
         c2 = lc + d * math.cos(aa2) * 0.049 + Vector((0, 0, math.sin(aa2) * 0.049))
         tor = cyl('lifering', c2, 0.034, 0.006, varied('rope', (0.6, 0.52, 0.38), 0.05, 0.9), verts=12, rot=(0, -aa2, a))
-    limb(lc + Vector((0, 0, 0.065)), lc + Vector((0, 0, 0.1)) + s_ * 0.01, 0.003, iron)   # its hook
+    if not NEW: limb(lc + Vector((0, 0, 0.065)), lc + Vector((0, 0, 0.1)) + s_ * 0.01, 0.003, iron)   # its hook
     # a small brass wall lamp between the first two windows, lit
     wl = P(cx - cl / 2 + 0.25 + (cl - 0.5) / 4, -0.27, 0.55)
     box('wall_lamp', wl, (0.02, 0.03, 0.012), brass_d, bevel=0.002, rot=R_)
@@ -2153,7 +2233,10 @@ if os.environ.get('SHOP_PATCH'):
     # paste into an existing street render: used when only that window changed.
     import json as _json
     PD = os.environ['SHOP_PATCH']; os.makedirs(PD, exist_ok=True)
-    pts = [Vector((x, y, z)) for x in (-0.98, -0.18) for y in (1.95, 2.4) for z in (0.3, 1.4)]
+    # PATCH_PTS="x0,x1,y0,y1,z0,z1" picks another box (the houseboat: include
+    # its reflection below the water line)
+    bx_ = [float(v) for v in os.environ['PATCH_PTS'].split(',')] if os.environ.get('PATCH_PTS') else [-0.98, -0.18, 1.95, 2.4, 0.3, 1.4]
+    pts = [Vector((x, y, z)) for x in bx_[0:2] for y in bx_[2:4] for z in bx_[4:6]]
     pbox = EX.crop_border(sc, cam, pts, 10)
     EX.render_crop(sc, os.path.join(PD, 'lit.png'), pbox, SAMPLES)
     for o in sc.objects:

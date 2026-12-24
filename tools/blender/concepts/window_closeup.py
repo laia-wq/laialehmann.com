@@ -620,6 +620,7 @@ def zoom_generic(sc, street_cam, G, zid):
     if n_frames:
         rr.resolution_x, rr.resolution_y = fw, fh
         for j in range(n_frames):
+            if os.environ.get('FLY_KEEP') and os.path.exists(os.path.join(out, 'fly_%03d.png' % j)): continue   # resume
             place(j / (n_frames - 1))
             render(sc, os.path.join(out, 'fly_%03d.png' % j), int(os.environ.get('FLY_SAMPLES', '16')))
     meta['frames'] = n_frames
