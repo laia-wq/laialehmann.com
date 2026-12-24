@@ -587,8 +587,7 @@ def boat_windows(P, d, s_, a, cx, cl, glow, cloths, iron):
     """The cabin's three windows, built like proper joinery: a painted casing
     standing proud of the boards with a bead round the opening, glazing bars,
     a little hood on top and a sloped sill with a drip, brass hinges and a
-    turn-button; under each, a scanned wooden planter on iron brackets, planted
-    with scanned periwinkle trailing over the front."""
+    turn-button."""
     import boat_kit as BK
     import window_closeup as WCU
     R_ = (0, 0, a)
@@ -628,12 +627,6 @@ def boat_windows(P, d, s_, a, cx, cl, glow, cloths, iron):
             cyl('win_frame', P(u - gw / 2 - 0.002, -0.281, zz), 0.0035, 0.028, brass, verts=10)
         cyl('win_frame', P(u, -0.272, z0 - gh / 2 + 0.012), 0.0055, 0.006, brass, verts=16, rot=(math.pi / 2, 0, a))
         box('win_frame', P(u, -0.276, z0 - gh / 2 + 0.012), (0.022, 0.004, 0.006), brass, bevel=0.0015, rot=R_)
-        # the planter on two iron brackets, planted up
-        bz = sb - 0.03 - 0.07
-        for sg in (-1, 1):
-            box('win_box', P(u + sg * 0.1, -0.29, bz - 0.004), (0.012, 0.06, 0.008), iron, bevel=0.002, rot=R_)
-            limb(P(u + sg * 0.1, -0.262, bz + 0.04), P(u + sg * 0.1, -0.31, bz - 0.002), 0.003, iron).name = 'win_box'
-        BK.planted_box(BK.frame(P(u, -0.305, bz), -d, -s_), 0.27, 0.075, 0.07, seed=11 + k * 5)
 
 
 def houseboat(x, y, a, L=2.2):
@@ -2045,7 +2038,25 @@ leafy_pot((-3.2, -3.2, 0.28), 'lavender')
 # controlled clutter: posters, graffiti, pigeons, rubbish, ladders, a fishing line
 for (W, u, z, w, h) in ((AF, -2.75, 0.75, 0.3, 0.42), (AF, -2.48, 0.62, 0.22, 0.3), (BF, 1.75, 0.75, 0.28, 0.4), (DF, -3.3, 0.7, 0.26, 0.38),
                         (DS, -1.95, 0.8, 0.26, 0.38), (CS, 1.9, 0.7, 0.26, 0.36), (AS, 1.9, 0.72, 0.3, 0.42)):
+    _b = set(bpy.data.objects.keys())
     worn_poster(W, u, z, w, h)
+    if W is DS:   # (drawn to keep the random sequence; the printed posters below replace it)
+        for nm in set(bpy.data.objects.keys()) - _b: bpy.data.objects.remove(bpy.data.objects[nm])
+# the bakery's canal side: years of posters pasted round its windows, printed
+# art (tools/blender/make_posters.py), faded, streaked and torn
+import detail_kit as DK
+DK.poster_wall(DS, [
+    (-1.93, 0.56, 0.17, 0.24, 'p_gig', 0.72, 'top', 0.0, 0.0),        # an old one, mostly torn away
+    (-2.06, 0.62, 0.17, 0.24, 'p_jazz', 0.0, 'bottom', 0.0, 0.02),
+    (-1.85, 0.64, 0.16, 0.23, 'p_flea', 0.22, 'bottom', 0.004, -0.03),
+    (-1.96, 0.87, 0.15, 0.21, 'p_soup', 0.0, 'bottom', 0.007, 0.01),
+    (-2.07, 0.4, 0.12, 0.17, 'p_lostcat', 0.0, 'bottom', 0.0, -0.02),
+    (-2.78, 0.6, 0.16, 0.23, 'p_film', 0.35, 'left', 0.0, 0.02),
+    (-2.77, 0.36, 0.14, 0.2, 'p_choir', 0.0, 'bottom', 0.005, -0.01),
+    (-1.1, 0.62, 0.17, 0.24, 'p_gig', 0.0, 'bottom', 0.005, -0.02),
+    (-1.06, 0.4, 0.13, 0.18, 'p_bikes', 0.3, 'top', 0.0, 0.01),
+    (-1.12, 0.87, 0.15, 0.21, 'p_housing', 0.0, 'bottom', 0.0, 0.0),
+])
 graffiti(AF, -4.25, 0.55, 'noor', (0.75, 0.75, 0.72), 0.16, 0.05)
 graffiti(DS, -2.4, 0.5, 'hush', (0.55, 0.2, 0.22), 0.17, -0.04)
 graffiti(CS, 3.3, 0.52, 'K!', (0.3, 0.42, 0.55), 0.2, 0.0)

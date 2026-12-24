@@ -881,8 +881,9 @@ export const servePlay: Play = (svg, PW) => {
 // ---------------------------------------------------------------- WUSA advocacy committee
 /** Listening to a student. Two people sit across a small table with mugs.
  *  The student talks, calmly, one hand moving a little as they explain; the
- *  committee member writes it down on a notepad, looks up now and then to
- *  nod, and goes back to writing. One quiet loop, nothing sudden. */
+ *  committee member writes it down on a clipboard propped towards her, line
+ *  by line (the lines show on the board as she writes them), then looks up
+ *  and nods. One quiet loop, nothing sudden. */
 export const votePlay: Play = (svg, PW) => {
   const { room: room0 } = stage(svg, PW);
   // drawn larger than the other plays, so the two of them read through the glass
@@ -897,27 +898,54 @@ export const votePlay: Play = (svg, PW) => {
   el('path', { d: 'M 222 300 L 276 300 M 228 300 L 228 396 M 270 300 L 270 396 M 274 300 L 280 214', fill: 'none', 'stroke-width': 6 }, room);
   const student = person(room, { hair: 'curly', build: 1.05 });
   const member = person(room, { hair: 'bun', height: 1.0 });
-  // the notepad lies flat on the table in front of the member
-  el('path', { d: 'M 155 286 L 181 286 L 178 283 L 158 283 Z', stroke: 'none' }, room);
-  const pen = el('path', { fill: 'none', 'stroke-width': 2.6 }, room);
-  const SX = 54, MX = 246, LOOP = 10;
+  // a clipboard propped on the table edge, leaning back towards the member,
+  // so its face shows through the glass; each line of notes appears as she writes it
+  const board = [[174, 288], [202, 288], [214, 244], [186, 244]] as const;
+  el('path', { d: `M ${board.map((p) => p.join(' ')).join(' L ')} Z`, stroke: 'none' }, room);
+  el('path', { d: 'M 191 245 L 209 245 L 208 240 L 192 240 Z', stroke: 'none' }, room);   // the clip
+  const LINES = 5;
+  const rows = Array.from({ length: LINES }, () => el('path', { fill: 'none', 'stroke-width': 1.6, stroke: '#f2e2c4', 'stroke-linecap': 'round' }, room));
+  const pen = el('path', { fill: 'none', 'stroke-width': 2.8 }, room);
+  const SX = 54, MX = 246, LOOP = 12;
   const wave = (t: number, period: number) => 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / period);   // 0..1..0, loops cleanly
+  // a point on the board: u across (0..1), v up (0..1)
+  const onBoard = (u: number, v: number): [number, number] => {
+    const lx = lerp(board[0][0], board[3][0], v), rx = lerp(board[1][0], board[2][0], v);
+    return [lerp(lx + 3, rx - 3, u), lerp(board[0][1], board[3][1], v)];
+  };
+  const WRITE = 7.2, PER = WRITE / LINES;          // she writes for 7.2 s, then looks up
   return (time: number) => {
     const t = time % LOOP;
     // ---- the student talks: one hand lifts a little and settles, twice a loop
-    const g = ease(wave(t, 5));
-    const talk = Math.sin((2 * Math.PI * t) / 1.25);
+    const g = ease(wave(t, LOOP / 2));
+    const talk = Math.sin((2 * Math.PI * t) / 1.5);
     const sh: [number, number] = [lerp(SX + 36, SX + 50, g), lerp(284, 262 + talk * 2, g)];
     student({ x: SX, face: 1, walk: 0, ph: 0, sit: true, hipY: 300, lean: 4, look: 0.03 + talk * 0.025, hand: sh, hand2: [SX + 26, 287] });
-    // ---- the member writes, looks up to nod once, then writes again
-    const up = seg(t, 5.8, 6.4) * (1 - seg(t, 8.0, 8.6));
-    const nod = up * Math.max(0, Math.sin(((t - 6.2) / 1.6) * 2 * Math.PI)) * 0.1;
-    const line = (t / 1.25) % 1;                                   // the pen runs along a line, then back for the next
-    const back = line > 0.85 ? (line - 0.85) / 0.15 : 0;
-    const px = lerp(160 + (line < 0.85 ? line / 0.85 : 1 - back) * 14, 166, up);
-    const py = 283 - (1 - up) * Math.abs(Math.sin(time * 11)) * 1.2;
-    member({ x: MX, face: -1, walk: 0, ph: 0, sit: true, hipY: 300, lean: lerp(8, 4, up), look: lerp(-0.3, 0.02, up) + nod, hand: [MX - 38, 286], hand2: [px, py] });
-    set(pen, `M ${px} ${py} l 6 -14`);
+    // ---- the member writes line after line, then looks up and nods
+    const up = seg(t, WRITE, WRITE + 0.5) * (1 - seg(t, LOOP - 0.9, LOOP - 0.3));
+    const nod = up * Math.max(0, Math.sin(((t - WRITE - 0.4) / 1.4) * 2 * Math.PI)) * 0.1;
+    const line = Math.min(LINES - 1, Math.floor(t / PER));
+    const prog = t < WRITE ? (t - line * PER) / PER : 1;      // along the current line
+    const len = (k: number) => 0.55 + 0.4 * ((k * 37) % 10) / 10;   // each line a different length
+    const writeU = Math.min(1, prog / 0.85) * len(line);
+    const v = 0.78 - line * 0.15;
+    const tip = onBoard(writeU, v + Math.abs(Math.sin(time * 14)) * 0.012);
+    const rest = onBoard(0.6, 0.2);
+    const pen_: [number, number] = t < WRITE ? tip : [lerp(tip[0], rest[0], up), lerp(tip[1], rest[1], up)];
+    member({ x: MX, face: -1, walk: 0, ph: 0, sit: true, hipY: 300, lean: lerp(9, 4, up), look: lerp(-0.34, 0.02, up) + nod, hand: [MX - 38, 286], hand2: pen_ });
+    set(pen, `M ${pen_[0]} ${pen_[1]} l 7 -13`);
+    // the notes so far: finished lines, and the one being written up to the pen;
+    // they fade as she turns the page over at the end of the loop
+    const keep = 1 - seg(t, LOOP - 0.6, LOOP - 0.1);
+    rows.forEach((r, k) => {
+      const u1 = k < line || t >= WRITE ? len(k) : k === line ? writeU : 0;
+      if (u1 <= 0.01) { r.setAttribute('d', ''); return; }
+      const vv = 0.78 - k * 0.15, a0 = onBoard(0.02, vv), a1 = onBoard(u1, vv);
+      // a slightly wavy hand-written line
+      const mid = onBoard(u1 / 2, vv + 0.02);
+      r.setAttribute('d', `M ${a0[0]} ${a0[1]} Q ${mid[0]} ${mid[1]} ${a1[0]} ${a1[1]}`);
+      r.setAttribute('opacity', String(0.75 * keep));
+    });
   };
 };
 

@@ -5,8 +5,8 @@ hand, a bit scrappy, not a product.
   WARG            a small quadcopter frame (carbon arms, motors, a flight
                   controller stack, a yellow LiPo on a velcro strap), leaning
                   against the glass so you see it face on
-  MedTechResolve  a toy pickup truck with a camera module zip-tied to its cab
-                  roof, ribbon cable down to a little board taped in the bed
+  MedTechResolve  the team's test rover: aluminium chassis, knobbly wheels,
+                  an Orange Pi, a camera on a mast and a LiDAR puck
   Reality Labs    a 3D-printed headset prototype: orange PLA with layer lines,
                   a bare green board screwed to the front, an IMU breakout and
                   a ribbon cable, foam gasket, a strip of painter's tape
@@ -210,6 +210,96 @@ def toy_truck(origin, yaw):
     b_ = box('dt_tape', P(-0.045, 0, 0.044), (0.012, Wd + 0.004, 0.0015), solid('dt_tape', (0.25, 0.45, 0.78), 0.7), bevel=0); b_.rotation_euler = rot()
 
 
+def _extrusion(name='dt_extr'):
+    """Anodised aluminium extrusion: satin, with fine lengthwise brushing."""
+    if name in bpy.data.materials: return bpy.data.materials[name]
+    m, n, l, b = node_mat(name)
+    tc = n.new('ShaderNodeTexCoord')
+    mp = n.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (2, 400, 400)
+    l.new(tc.outputs['Object'], mp.inputs['Vector'])
+    nz = n.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 3; nz.inputs['Detail'].default_value = 6
+    l.new(mp.outputs['Vector'], nz.inputs['Vector'])
+    bp = n.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.15; bp.inputs['Distance'].default_value = 0.0002
+    l.new(nz.outputs['Fac'], bp.inputs['Height']); l.new(bp.outputs['Normal'], b.inputs['Normal'])
+    b.inputs['Base Color'].default_value = (0.66, 0.67, 0.7, 1); b.inputs['Metallic'].default_value = 1.0
+    rr = n.new('ShaderNodeMapRange'); rr.inputs['To Min'].default_value = 0.28; rr.inputs['To Max'].default_value = 0.42
+    l.new(nz.outputs['Fac'], rr.inputs['Value']); l.new(rr.outputs['Result'], b.inputs['Roughness'])
+    return m
+
+
+def test_rover(origin, yaw):
+    """The team's test rover: an aluminium-extrusion chassis on four knobbly
+    rubber wheels, a clear acrylic deck with an Orange Pi (heatsink, USB
+    ports, the fan), a camera on a short mast at the front, a LiDAR puck on
+    top, a battery strapped underneath, and the wiring a bit of a mess."""
+    P, rot = _frame(origin, yaw)
+    alu = _extrusion(); dark = solid('dt_dark', (0.04, 0.04, 0.045), 0.45)
+    rubber = varied('dt_rubber', (0.035, 0.035, 0.035), 0.02, 0.85, bump=0.6, bump_scale=900)
+    acr = solid('dt_acrylic', (0.9, 0.93, 0.95), 0.05); ab = acr.node_tree.nodes['Principled BSDF']
+    ab.inputs['Transmission Weight'].default_value = 0.85; ab.inputs['IOR'].default_value = 1.49
+    L, Wd = 0.16, 0.1
+    # the chassis: two side rails with T-slots, three cross members, corner brackets
+    for sg in (-1, 1):
+        b_ = box('dt_rail', P(0, sg * Wd / 2, 0.032), (L, 0.012, 0.012), alu, bevel=0.0012); b_.rotation_euler = rot()
+        for face in (-1, 1):   # the slot down each face
+            b_ = box('dt_slot', P(0, sg * Wd / 2 + face * 0.0058, 0.032), (L - 0.002, 0.0012, 0.003), dark, bevel=0); b_.rotation_euler = rot()
+    for dx in (-0.065, 0.0, 0.065):
+        b_ = box('dt_cross', P(dx, 0, 0.032), (0.012, Wd - 0.012, 0.012), alu, bevel=0.0012); b_.rotation_euler = rot()
+    # motors and wheels
+    for dx in (-0.055, 0.055):
+        for sg in (-1, 1):
+            c = cyl('dt_gearmotor', P(dx, sg * (Wd / 2 - 0.016), 0.022), 0.009, 0.03, solid('dt_motor_y', (0.75, 0.6, 0.15), 0.35, metal=0.6), verts=20)
+            c.rotation_euler = rot(Matrix.Rotation(math.pi / 2, 3, 'X'))
+            wc = P(dx, sg * (Wd / 2 + 0.014), 0.024)
+            c = cyl('dt_wheel', wc, 0.023, 0.018, rubber, verts=40, bevel=0.003); c.rotation_euler = rot(Matrix.Rotation(math.pi / 2, 3, 'X'))
+            for j in range(20):      # knobbly tread blocks, staggered
+                aa = j * 2 * math.pi / 20; off = 0.004 * (1 if j % 2 else -1)
+                b_ = box('dt_knob', wc + rot_vec(rot, (0.0238 * math.cos(aa), off, 0.0238 * math.sin(aa))), (0.0035, 0.008, 0.004), rubber, bevel=0.0008)
+                b_.rotation_euler = rot(Matrix.Rotation(-aa, 3, 'Y'))
+            c = cyl('dt_rim', wc + rot_vec(rot, (0, sg * 0.0095, 0)), 0.013, 0.003, solid('dt_rim', (0.92, 0.55, 0.12), 0.45), verts=24)
+            c.rotation_euler = rot(Matrix.Rotation(math.pi / 2, 3, 'X'))
+            for j in range(5):
+                aa = j * 2 * math.pi / 5
+                sphere('dt_bolt', wc + rot_vec(rot, (0.008 * math.cos(aa), sg * 0.011, 0.008 * math.sin(aa))), 0.0013, solid('dt_steel', (0.7, 0.7, 0.72), 0.25, metal=1), 6)
+    # the deck: clear acrylic on standoffs
+    b_ = box('dt_deck', P(0, 0, 0.046), (L - 0.01, Wd - 0.004, 0.003), acr, bevel=0.0015); b_.rotation_euler = rot()
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            c = cyl('dt_standoff', P(sx * 0.07, sy * 0.042, 0.041), 0.0022, 0.008, solid('dt_brass', (0.8, 0.62, 0.3), 0.3, metal=1), verts=6); c.rotation_euler = rot()
+    # the Orange Pi: green board, heatsink fins, two USB stacks, a little fan
+    pi = P(-0.02, 0.0, 0.05)
+    b_ = box('dt_opi', pi, (0.09, 0.062, 0.0018), _pcb('dt_pcb_opi', (0.04, 0.22, 0.1)), bevel=0); b_.rotation_euler = rot()
+    for k in range(7):
+        b_ = box('dt_fin', pi + rot_vec(rot, (-0.012 + k * 0.004, 0.0, 0.007)), (0.0012, 0.03, 0.011), solid('dt_heatsink', (0.08, 0.08, 0.09), 0.35, metal=0.8), bevel=0); b_.rotation_euler = rot()
+    for k in range(2):
+        b_ = box('dt_usb', pi + rot_vec(rot, (-0.04, -0.018 + k * 0.022, 0.008)), (0.014, 0.014, 0.014), solid('dt_usbm', (0.72, 0.72, 0.74), 0.25, metal=1), bevel=0.0008); b_.rotation_euler = rot()
+        b_ = box('dt_usbk', pi + rot_vec(rot, (-0.047, -0.018 + k * 0.022, 0.008)), (0.001, 0.011, 0.005), solid('dt_usb_blue', (0.1, 0.25, 0.75), 0.4), bevel=0); b_.rotation_euler = rot()
+    c = cyl('dt_fan', pi + rot_vec(rot, (0.026, 0.016, 0.005)), 0.009, 0.006, dark, verts=20); c.rotation_euler = rot()
+    for j in range(7):
+        b_ = box('dt_fanblade', pi + rot_vec(rot, (0.026 + 0.005 * math.cos(j * 0.9), 0.016 + 0.005 * math.sin(j * 0.9), 0.0085)), (0.006, 0.002, 0.0006), solid('dt_fanb', (0.15, 0.15, 0.16), 0.4), bevel=0)
+        b_.rotation_euler = rot(Matrix.Rotation(j * 0.9, 3, 'Z'))
+    # the camera on a short mast at the front, looking out of the window
+    b_ = box('dt_mast', P(0.068, 0, 0.07), (0.008, 0.008, 0.045), alu, bevel=0.001); b_.rotation_euler = rot()
+    b_ = box('dt_camhouse', P(0.072, 0, 0.098), (0.016, 0.03, 0.02), dark, bevel=0.003, seg=2); b_.rotation_euler = rot()
+    c = cyl('dt_lens', P(0.082, 0, 0.098), 0.0065, 0.006, solid('dt_lensb', (0.02, 0.02, 0.025), 0.2), verts=20); c.rotation_euler = rot(Matrix.Rotation(math.pi / 2, 3, 'Y'))
+    c = cyl('dt_glass', P(0.0852, 0, 0.098), 0.0045, 0.0008, solid('dt_glass', (0.03, 0.05, 0.08), 0.03, coat=1.0), verts=20); c.rotation_euler = rot(Matrix.Rotation(math.pi / 2, 3, 'Y'))
+    # the LiDAR puck on its own little plate
+    b_ = box('dt_lidar_plate', P(0.035, 0, 0.051), (0.04, 0.04, 0.003), alu, bevel=0.001); b_.rotation_euler = rot()
+    c = cyl('dt_lidar', P(0.035, 0, 0.062), 0.017, 0.018, dark, verts=40, bevel=0.002); c.rotation_euler = rot()
+    c = cyl('dt_lidar_win', P(0.035, 0, 0.064), 0.0172, 0.007, solid('dt_lidar_w', (0.02, 0.02, 0.03), 0.05, coat=1.0), verts=40); c.rotation_euler = rot()
+    c = cyl('dt_lidar_top', P(0.035, 0, 0.072), 0.012, 0.003, alu, verts=32); c.rotation_euler = rot()
+    # battery strapped under the deck, and the wiring
+    b_ = box('dt_batt', P(-0.01, 0, 0.02), (0.08, 0.05, 0.018), solid('dt_batt', (0.08, 0.1, 0.22), 0.5), bevel=0.003); b_.rotation_euler = rot()
+    b_ = box('dt_velcro', P(-0.01, 0, 0.02), (0.012, 0.056, 0.022), solid('dt_velcro', (0.06, 0.06, 0.07), 0.95), bevel=0.002); b_.rotation_euler = rot()
+    red, blk = solid('dt_wire_r', (0.7, 0.06, 0.05), 0.4), solid('dt_wire_k', (0.03, 0.03, 0.03), 0.4)
+    for m_, dy in ((red, -0.004), (blk, 0.004)):
+        limb(P(-0.05, dy, 0.022), P(-0.065, dy + 0.01, 0.045), 0.0013, m_)
+        limb(P(-0.065, dy + 0.01, 0.045), P(-0.045, dy + 0.02, 0.053), 0.0013, m_)
+    usb = solid('dt_cable', (0.12, 0.12, 0.13), 0.5)
+    limb(P(0.072, 0.008, 0.088), P(0.05, 0.03, 0.06), 0.0016, usb); limb(P(0.05, 0.03, 0.06), P(-0.06, -0.012, 0.058), 0.0016, usb)
+    limb(P(0.035, -0.012, 0.055), P(-0.06, 0.008, 0.058), 0.0014, usb)
+
+
 def vr_headset(origin, yaw):
     """A VR headset, the kind the lab hacks on: a rounded white visor with a
     glossy black front and its four tracking cameras, a grey face cushion,
@@ -239,11 +329,11 @@ def vr_headset(origin, yaw):
     pts = []
     for k in range(13):
         a = math.pi * k / 12
-        pts.append(P(-(W_ / 2 + 0.002) * math.cos(a), D_ / 2 + 0.02 + 0.09 * math.sin(a), H_ / 2 - 0.004 - 0.03 * math.sin(a)))
+        pts.append(P(-(W_ / 2 + 0.002) * math.cos(a), D_ / 2 + 0.02 + 0.045 * math.sin(a), H_ / 2 - 0.004 - 0.036 * math.sin(a)))
     for a_, b2 in zip(pts, pts[1:]):
         r_ = box('dt_vr_strap', (a_ + b2) / 2, (0.004, 0.024, (b2 - a_).length * 1.05), strap, bevel=0.0015)
         r_.rotation_euler = (b2 - a_).to_track_quat('Z', 'Y').to_euler()
-    b_ = box('dt_vr_pad', P(0, D_ / 2 + 0.11, H_ / 2 - 0.034), (0.05, 0.014, 0.036), strap, bevel=0.006, seg=3); b_.rotation_euler = rot()
+    b_ = box('dt_vr_pad', P(0, D_ / 2 + 0.065, H_ / 2 - 0.04), (0.05, 0.014, 0.036), strap, bevel=0.006, seg=3); b_.rotation_euler = rot()
     # a bare test board taped to the right side, its ribbon into a port
     side = P(W_ / 2 + 0.004, 0.002, H_ / 2)
     b_ = box('dt_vr_pcb', side, (0.0022, 0.04, 0.032), _pcb('dt_pcb_p', (0.3, 0.08, 0.42)), bevel=0); b_.rotation_euler = rot()
@@ -284,5 +374,10 @@ def place_all(sc):
                 link(bpy.data.objects.new('room', L)).location = (c.x, c.y + 0.4, c.z)
     print('DESIGN panes', [o.name for o in panes], 'lit from', lit.name if lit else None)
     drone_frame((WIN_U[0] - 0.07, A_FACE_Y - 0.01, SILL_Z + 0.105), 0.0)
-    toy_truck((WIN_U[1] - 0.11, A_FACE_Y - 0.035, SILL_Z), math.radians(-150))
-    vr_headset((WIN_U[2] + 0.1, A_FACE_Y - 0.06, SILL_Z + 0.002), math.radians(-12))
+    _b = set(bpy.data.objects.keys())
+    rp = Vector((WIN_U[1] - 0.02, A_FACE_Y - 0.06, SILL_Z))
+    test_rover(tuple(rp), math.radians(-155))
+    S_ = Matrix.Translation(rp) @ Matrix.Scale(1.45, 4) @ Matrix.Translation(-rp)   # big enough to read
+    bpy.context.view_layer.update()
+    for nm in set(bpy.data.objects.keys()) - _b: bpy.data.objects[nm].matrix_world = S_ @ bpy.data.objects[nm].matrix_world
+    vr_headset((WIN_U[2] + 0.06, A_FACE_Y - 0.035, SILL_Z + 0.002), math.radians(150))

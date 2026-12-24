@@ -32,10 +32,15 @@ ZOOMS = {
     # the bakery's canal side, two windows: North Vancouver (soup) and the WUSA committee
     'community': {'glass': [(-2.93, -2.42, 0.83), (-2.93, -1.47, 0.83)], 'prop_scale': 1.55, 'W0': 2.2, 'W1': 2.05, 'elev': 0.22,
                   'teams': ['community', 'wusa'],
-                  'hide_box': [(-3.0, -2.2, -1.75, -0.4, 0.0, 1.7)]},   # the bike that hid the WUSA window (the poster now sits between the windows)   # the bakery's canal side: open water in front
+                  'hide_box': [(-3.0, -2.2, -1.75, -0.4, 0.0, 1.7)], 'hide_keep': ('wposter',)},   # the bike that hid the WUSA window (the poster now sits between the windows)   # the bakery's canal side: open water in front
 }
 GLASS_NAMES = ('pane', 'bay_glass', 'win_glass', 'shop_glass')
 PROP_AT = {}     # where each zoom's sill thing stands (for the browser's steam etc.)
+
+
+def HAVE_MODELS():
+    import boat_kit as BK
+    return BK.available()
 
 
 def _bb(o):
@@ -212,6 +217,93 @@ def soup_pot(p, yaw):
     return c
 
 
+def _M(p, yaw, extra=None, at=(0, 0, 0)):
+    R = Matrix.Rotation(yaw, 4, 'Z')
+    M = Matrix.Translation(p + R.to_3x3() @ Vector(at)) @ R
+    return M @ extra if extra is not None else M
+
+
+def soup_bowl(p, yaw):
+    """A bowl of soup someone's been given: a carved wooden bowl (scanned)
+    full of tomato soup with a swirl of cream, a wooden spoon resting in it,
+    a bread roll beside it, all on a folded red cloth."""
+    import boat_kit as BK
+    from mathutils.bvhtree import BVHTree
+    R = Matrix.Rotation(yaw, 3, 'Z'); P = lambda x, y, z: p + R @ Vector((x, y, z))
+    # a checked tea towel, folded, under the bread
+    cloth, cn, cl_, cb = node_mat('zp_towel')
+    tc_ = cn.new('ShaderNodeTexCoord'); ck = cn.new('ShaderNodeTexChecker'); ck.inputs['Scale'].default_value = 260
+    ck.inputs['Color1'].default_value = (0.62, 0.1, 0.08, 1); ck.inputs['Color2'].default_value = (0.86, 0.82, 0.74, 1)
+    cl_.new(tc_.outputs['Object'], ck.inputs['Vector']); cl_.new(ck.outputs['Color'], cb.inputs['Base Color'])
+    cb.inputs['Roughness'].default_value = 0.95
+    t_ = box('zp_cloth', P(-0.045, 0.006, 0.003), (0.075, 0.06, 0.005), cloth, bevel=0.0025)
+    t_.rotation_euler = (0, 0, yaw + 0.15)
+    # the bowl
+    c = P(0.02, 0.004, 0.004)
+    bowl = BK.place('wooden_bowl_02', 'zp_bowl', _M(c, yaw + 0.4), size=(0.088, None, None))[0]
+    bpy.context.view_layer.update()
+    lo = Vector([min((bowl.matrix_world @ Vector(q))[i] for q in bowl.bound_box) for i in range(3)])
+    hi = Vector([max((bowl.matrix_world @ Vector(q))[i] for q in bowl.bound_box) for i in range(3)])
+    # fill it: cast out from the middle at the soup's height to find the inner wall
+    dg = bpy.context.evaluated_depsgraph_get()
+    tree = BVHTree.FromObject(bowl, dg)
+    inv = bowl.matrix_world.inverted()
+    zs = lo.z + (hi.z - lo.z) * 0.72; mid = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, zs))
+    import bmesh
+    me = bpy.data.meshes.new('zp_soup'); bm = bmesh.new()
+    ctr = bm.verts.new(mid); ring = []
+    for k in range(64):
+        a = k / 64 * 2 * math.pi; d = Vector((math.cos(a), math.sin(a), 0))
+        loc, nrm_, idx, dist = tree.ray_cast(inv @ mid, (inv.to_3x3() @ d).normalized())
+        r = ((bowl.matrix_world @ loc) - mid).length if loc else 0.03
+        ring.append(bm.verts.new(mid + d * (r + 0.0008)))
+    for a_, b_ in zip(ring, ring[1:] + ring[:1]): bm.faces.new((ctr, a_, b_))
+    bm.to_mesh(me); bm.free()
+    for f in me.polygons: f.use_smooth = True
+    soup = varied('zp_soup3', (0.62, 0.13, 0.03), 0.06, 0.35, bump=0.25, bump_scale=200)
+    soup.node_tree.nodes['Principled BSDF'].inputs['Subsurface Weight'].default_value = 0.15
+    me.materials.append(soup); link(bpy.data.objects.new('zp_soup', me))
+    cream = solid('zp_cream', (0.95, 0.9, 0.8), 0.3)
+    for k in range(12):
+        a_ = k * 0.62; rr = 0.003 + k * 0.0016
+        sphere('zp_cream', mid + Vector((rr * math.cos(a_), rr * math.sin(a_), 0.0004)), 0.0026, cream, 8, (1.3, 1.3, 0.15))
+    # the spoon: its bowl in the soup, the handle up over the rim toward the room's right
+    BK.place('wooden_spoon', 'zp_spoon', _M(mid + R @ Vector((0.012, 0.004, 0.0)), yaw - 1.2, Matrix.Rotation(-0.42, 4, 'X')),
+             size=(None, 0.1, None), anchor='centre')
+    # a bread roll on the cloth
+    BK.place('hamburger_buns', 'zp_bread', _M(P(-0.048, 0.008, 0.0055), yaw + 0.5), size=(0.05, None, None), pick=lambda nm: nm.endswith('_01'))
+    return mid
+
+
+def feedback_notes(p, yaw):
+    """A committee member's things: a clipboard with a feedback sheet half
+    filled in by hand, a pen lying on it, sticky notes, an old stapler."""
+    import boat_kit as BK
+    import detail_kit as DK
+    R = Matrix.Rotation(yaw, 3, 'Z'); P = lambda x, y, z: p + R @ Vector((x, y, z))
+    rot = -0.12
+    cb = BK.place('clipboard', 'zp_clipboard', _M(P(-0.01, 0.0, 0.0), yaw + rot), size=(0.088, None, None))
+    bpy.context.view_layer.update()
+    top = max((o.matrix_world @ Vector(q)).z for o in cb for q in o.bound_box)
+    # the sheet under the clip: printed form, handwriting
+    sheet_mat = DK.paper_mat('zp_form', 'form.png', age=0.05, seed=3)
+    Rs = Matrix.Rotation(yaw + rot, 3, 'Z')
+    me = bpy.data.meshes.new('zp_form')
+    w_, h_ = 0.074, 0.105; cz = p.z + 0.0042
+    c0 = P(-0.01, -0.006, 0) ; c0.z = cz
+    vs = [c0 + Rs @ Vector((x * w_ / 2, y * h_ / 2, 0)) for (x, y) in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    me.from_pydata([tuple(v) for v in vs], [], [(0, 1, 2, 3)])
+    uvl = me.uv_layers.new()
+    for lp, uvv in zip(me.loops, ((0, 0), (1, 0), (1, 1), (0, 1))): uvl.data[lp.index].uv = uvv
+    me.materials.append(sheet_mat); link(bpy.data.objects.new('zp_form', me))
+    # a pen across the sheet
+    BK.place('stationery_supplies', 'zp_pen', _M(P(0.0, -0.02, cz - p.z + 0.001), yaw + 0.5), size=(0.07, None, None), pick=lambda nm: nm.endswith('pen_blue'))
+    # sticky notes and the stapler beside
+    BK.place('office_notepads', 'zp_sticky', _M(P(0.07, -0.025, 0.0), yaw - 0.3), size=(0.03, None, None), pick=lambda nm: nm.endswith('sticky_stack'))
+    BK.place('vintage_stapler', 'zp_stapler', _M(P(0.075, 0.02, 0.0), yaw + 0.25), size=(0.06, None, None))
+    return p
+
+
 def committee_papers(p, yaw):
     """A committee member's things: the meeting papers squared up in a stack
     with a black binder clip, the top sheet printed (lines of text and a small
@@ -269,8 +361,14 @@ def place_all(sc, toward):
             if zid == 'robot': at = sp + t * (w * 0.2); glass_of_water(at)
             elif zid == 'watif': at = sp - t * (w * 0.26); flip_calendar(at, yaw)
             elif zid == 'saas': at = sp + t * (w * 0.25); mug_and_notes(at, yaw)
-            elif zid == 'community' and k == 0: at = sp - t * (w * 0.12); soup_pot(at, yaw)
-            elif zid == 'community': at = sp + t * (w * 0.05); committee_papers(at, yaw)
+            elif zid == 'community' and k == 0:
+                at = sp - t * (w * 0.12)
+                if HAVE_MODELS(): soup_bowl(at, yaw)
+                else: soup_pot(at, yaw)
+            elif zid == 'community':
+                at = sp + t * (w * 0.05)
+                if HAVE_MODELS(): feedback_notes(at, yaw)
+                else: committee_papers(at, yaw)
             else: continue
             if zid not in PROP_AT: PROP_AT[zid] = at.copy()
             k_ = spec.get('prop_scale', 1.0)

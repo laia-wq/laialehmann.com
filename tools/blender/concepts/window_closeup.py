@@ -146,6 +146,8 @@ def shop_window(sc, street_cam, G):
             if x1 + 0.06 < lo.x < x1 + 0.5 and hi.y < 2.26 and hi.z > z0 and lo.z < z1: o.hide_render = True
     for o in sc.objects:     # the umbrella leaning by the door would poke into the close-up
         if o.name.startswith('umbrella'): o.hide_render = True
+    import detail_kit as DK   # the shutters as real joinery, seen this close
+    DK.dress_closeup(sc, 'shop', (x0 - 0.6, x1 + 0.6, 2.0, 2.45, z0 - 0.3, z1 + 0.3), windows_u=(xc,))
     paint = painted_wood('sash_paint', (0.86, 0.82, 0.72))
     frame_paint = painted_wood('frame_paint', (0.78, 0.74, 0.64))
     brass = solid('sash_brass', (0.8, 0.6, 0.3), 0.25, metal=1.0)
@@ -363,6 +365,8 @@ def design_windows(sc, street_cam, G):
             lo, hi = _bb(o)
             if lo.z > z0 - 0.3 and hi.z < z0 + h + 0.3 and hi.y < yf + 0.01 and DP.WIN_U[0] - 0.6 < lo.x < DP.WIN_U[2] + 0.6:
                 box('dw_shutter_back', ((lo.x + hi.x) / 2, hi.y + 0.002, (lo.z + hi.z) / 2), (hi.x - lo.x - 0.01, 0.004, hi.z - lo.z - 0.01), shut, bevel=0)
+    import detail_kit as DK
+    DK.dress_closeup(sc, 'design', (-4.75, -2.2, 0.9, 1.6, z0 - 0.4, z0 + h + 0.5), windows_u=DP.WIN_U)
     panes = []
     for k, u in enumerate(DP.WIN_U):
         # reveal lining, from the wall face back to the frame
@@ -506,7 +510,7 @@ def zoom_generic(sc, street_cam, G, zid):
         for o in list(sc.objects):
             if o.type not in ('MESH', 'CURVE') or o.hide_render or o.name.startswith(('zp_', 'dt_', 'plush')): continue
             base = o.name.split('.')[0]
-            if base in keep or base in ('wall', 'ground', 'pave', 'kerb', 'coping'): continue
+            if base in keep or base in ('wall', 'ground', 'pave', 'kerb', 'coping') or base in spec.get('hide_keep', ()): continue
             lo, hi = ZP._bb(o); m = (lo + hi) / 2
             if x0 < m.x < x1 and y0 < m.y < y1 and z0 < m.z < z1 and max(hi - lo) < 1.2:
                 o.hide_render = True; print('ZOOM hid', o.name)
@@ -546,6 +550,9 @@ def zoom_generic(sc, street_cam, G, zid):
         b_ = box('zw_shutter_back', cc, (abs(t0.x) * (hi.x - lo.x) + abs(t0.y) * (hi.y - lo.y) - 0.004, 0.004, hi.z - lo.z - 0.004), o.active_material, bevel=0)
         b_.rotation_euler = (0, 0, math.atan2(t0.y, t0.x))
     print('ZOOM shutters dropped', [g_.name for g_ in gone])
+    if zid == 'community':
+        import detail_kit as DK
+        DK.dress_closeup(sc, 'community', (-3.2, -2.5, -2.95, -0.05, 0.1, 1.7))
     if spec.get('frost_dim'):
         frost = frost.copy(); frost.name = 'frosted_dim'
         frost.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.16, 0.12, 0.08, 1)
