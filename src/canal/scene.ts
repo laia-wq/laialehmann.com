@@ -529,9 +529,12 @@ export class CanalScene {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
+  /** set while a close-up covers the street, so it stops drawing underneath */
+  paused = false;
+
   private loop = () => {
     this.raf = requestAnimationFrame(this.loop);
-    if (document.hidden || (!this.motion && !this.intro && !this.lightsOff)) return;
+    if (document.hidden || this.paused || (!this.motion && !this.intro && !this.lightsOff)) return;
     this.draw();
   };
 

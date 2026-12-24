@@ -3,8 +3,8 @@ import { statusLabel, type Project, type ProjectSection } from '../content/proje
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-/** escape, then turn **x** into <strong>x</strong> */
-const rich = (s: string) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+/** text for the write-up (plain, escaped) */
+const rich = (s: string) => esc(s);
 
 function section(sec: ProjectSection, h: string): string {
   const paras = (xs?: string[]) => (xs ?? []).map((t) => `<p class="p-text">${rich(t)}</p>`).join('');

@@ -214,6 +214,10 @@ async function bootScene() {
   const roomView = new RoomView(app);
   const windowView = new WindowView(app, stage);
   windowView.onClose = () => app.classList.remove('is-looking');
+  // the close-up covers the street once it has arrived: stop drawing the street
+  // underneath, which keeps scrolling the write-up smooth
+  new MutationObserver(() => { scene.paused = windowView.el.classList.contains('is-there'); })
+    .observe(windowView.el, { attributes: true, attributeFilter: ['class'] });
   windowView.streetView = (v) => scene.setView(v);
   // fetch the window's zoom frames once the street has settled, so a click moves at once
   const idle = (cb: () => void) => ('requestIdleCallback' in window ? (window as any).requestIdleCallback(cb, { timeout: 8000 }) : setTimeout(cb, 4000));
