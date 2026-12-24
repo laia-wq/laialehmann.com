@@ -374,7 +374,11 @@ export class WindowView {
     const wide = innerWidth > 820;
     const free = wide ? innerWidth - (panel?.offsetWidth ?? 0) : innerWidth;
     const fit = Math.min(1, (free - 24) / W);
-    this.el.style.setProperty('--settle-scale', String(this.panes.length > 1 ? Math.min(0.92, fit) : Math.min(0.9, Math.max(fit, 0.82))));
+    let settle = this.panes.length > 1 ? Math.min(0.92, fit) : Math.min(0.9, Math.max(fit, 0.82));
+    // in a wide, short window the picture is narrower than the space beside the
+    // write-up: grow it to fill that space (a little is cropped top and bottom)
+    if (wide && free > W * settle) settle = Math.min(free / W, 1.06);
+    this.el.style.setProperty('--settle-scale', String(settle));
     // on a phone the picture has the top half of the screen above the write-up
     this.el.style.setProperty('--settle-scale-m', String(Math.min(1, (innerHeight * 0.5 - 12) / H)));
     this.el.querySelectorAll<SVGSVGElement>('.window-svg').forEach((svg, k) => {
