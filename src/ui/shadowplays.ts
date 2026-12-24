@@ -879,72 +879,94 @@ export const servePlay: Play = (svg, PW) => {
 };
 
 // ---------------------------------------------------------------- WUSA advocacy committee
-/** A committee meeting. Three members sit along a table, papers in front of
- *  them, facing the chair, who stands by a screen showing the survey (a tall
- *  bar: 91%) and points at it. One member raises a hand and asks something,
- *  gesturing; the chair answers. Then the vote: each member lifts a voting
- *  card in turn, the chair counts them along, and a tick lands on the screen.
- *  Cards down, pages turn, and the next item comes up. */
+/** Listening to a student. Two people sit across a small table with mugs.
+ *  The student explains a problem with big, clear gestures: hands open,
+ *  counting points off on a finger, a hand to the chest, a shrug. The
+ *  committee member nods along, then leans in and writes it down on a
+ *  notepad, looks up and asks something with an open hand, writes again,
+ *  and turns the pad round to show what they've noted. The student nods,
+ *  points at it, and starts on the next thing. */
 export const votePlay: Play = (svg, PW) => {
-  const { room } = stage(svg, PW);
-  // the screen on the wall: frame, a bar chart with one tall bar, the number
-  el('rect', { x: 176, y: 64, width: 112, height: 78, rx: 3, fill: 'none', 'stroke-width': 4 }, room);
-  el('path', { d: 'M 186 130 L 280 130', fill: 'none', 'stroke-width': 2 }, room);
-  const bars = [0, 1, 2].map(() => el('rect', { width: 14, stroke: 'none' }, room));
-  const pct = el('text', { x: 240, y: 98, 'font-size': 21, 'font-family': 'Georgia, serif', 'font-weight': 700, stroke: 'none' }, room);
-  pct.textContent = '91%';
-  const leaf = el('path', { d: 'M 266 82 q 10 -14 18 -2 q -8 12 -18 2 Z M 266 82 l 10 -6', stroke: 'none' }, room);
-  const tick = el('path', { fill: 'none', 'stroke-width': 7, d: 'M 200 104 l 16 16 l 34 -40' }, room);
-  // the table, its legs, and papers on it
-  el('rect', { x: 8, y: 288, width: 196, height: 9, rx: 2, stroke: 'none' }, room);
-  el('path', { d: 'M 18 297 L 18 396 M 194 297 L 194 396', fill: 'none', 'stroke-width': 6 }, room);
-  const papers = [34, 92, 150].map(() => el('path', { stroke: 'none' }, room));
-  // three members, all different, facing the chair; the chair standing
-  const looks: Look[] = [{ hair: 'long', build: 0.95 }, { hair: 'short', build: 1.1, height: 1.04 }, { hair: 'curly', build: 1.0 }];
-  const members = looks.map((l) => person(room, l));
-  const cards = members.map(() => el('rect', { width: 12, height: 16, rx: 1.5, stroke: 'none' }, room));
-  const chair = person(room, { hair: 'pony', height: 1.02 });
-  const pointer = el('path', { fill: 'none', 'stroke-width': 2.4 }, room);
-  const MX = [22, 80, 138], LOOP = 14;
+  const { room: room0 } = stage(svg, PW);
+  // drawn larger than the other plays, so the gestures read through the glass
+  const room = el('g', { transform: 'translate(150 396) scale(1.24) translate(-150 -396)' }, room0);
+  // a small round table, a mug each side
+  el('rect', { x: 104, y: 288, width: 92, height: 8, rx: 2, stroke: 'none' }, room);
+  el('path', { d: 'M 150 296 L 150 388 M 128 396 L 172 396', fill: 'none', 'stroke-width': 7 }, room);
+  el('path', { d: 'M 112 288 L 112 270 L 126 270 L 126 288 Z M 126 274 q 7 0 7 6 q 0 6 -7 6', 'stroke-width': 2.5 }, room);
+  el('path', { d: 'M 186 288 L 186 272 L 174 272 L 174 288 Z', stroke: 'none' }, room);
+  // chairs behind each of them
+  el('path', { d: 'M 24 300 L 78 300 M 30 300 L 30 396 M 72 300 L 72 396 M 26 300 L 20 214', fill: 'none', 'stroke-width': 6 }, room);
+  el('path', { d: 'M 222 300 L 276 300 M 228 300 L 228 396 M 270 300 L 270 396 M 274 300 L 280 214', fill: 'none', 'stroke-width': 6 }, room);
+  const student = person(room, { hair: 'curly', build: 1.05 });
+  const member = person(room, { hair: 'bun', height: 1.0 });
+  const pad = el('path', { stroke: 'none' }, room);
+  const lines = el('path', { fill: 'none', 'stroke-width': 1.3, stroke: '#f2e2c4', opacity: 0.55 }, room);
+  const pen = el('path', { fill: 'none', 'stroke-width': 2.6 }, room);
+  const SX = 54, MX = 246, LOOP = 16;
   return (time: number) => {
     const t = time % LOOP;
-    // the screen fills in, holds, and clears for the next item at the end
-    const show = seg(t, 0.2, 1.2) * (1 - seg(t, 12.6, 13.4));
-    [17, 24, 56].forEach((h0, k) => {     // two short bars and the tall one: 91% want the university to act
-      const h = h0 * show;
-      bars[k].setAttribute('x', String(188 + k * 18)); bars[k].setAttribute('y', String(130 - h)); bars[k].setAttribute('height', String(h));
-    });
-    pct.setAttribute('opacity', String(show)); leaf.setAttribute('opacity', String(show));
-    const ticked = seg(t, 9.4, 9.8) * (1 - seg(t, 12.4, 12.9));
-    tick.setAttribute('stroke-dasharray', '90'); tick.setAttribute('stroke-dashoffset', String(90 * (1 - ticked)));
-    tick.setAttribute('opacity', String(ticked > 0.01 ? 1 : 0));
-    // the chair: points at the chart, turns to the member asking, then counts the votes
-    const point = seg(t, 1.0, 1.6) * (1 - seg(t, 3.4, 3.9));
-    const answer = seg(t, 5.4, 5.9) * (1 - seg(t, 6.8, 7.2));
-    const count = t > 7.6 && t < 9.4 ? Math.min(2, Math.floor((t - 7.6) / 0.6)) : -1;
-    const cx = 262;
-    let ch: [number, number] = [cx - 16, 300], ch2: [number, number] = [cx - 4, 300];
-    if (point > 0.01) ch = [lerp(cx - 16, 230, point), lerp(300, 120, point)];
-    else if (answer > 0.01) ch = [lerp(cx - 16, 214, answer), lerp(300, 230 + Math.sin(time * 6) * 4, answer)];
-    else if (count >= 0) ch = [MX[count] + 30, 212];
-    chair({ x: cx, face: -1, walk: 0, ph: 0, lean: 2 + point * 2, look: point > 0.3 ? 0.5 : count >= 0 ? 0.05 : -0.05, hand: ch, hand2: ch2 });
-    set(pointer, point > 0.3 ? `M ${ch[0]} ${ch[1]} L ${ch[0] - 22 * point} ${ch[1] - 18 * point}` : '');
-    // the members
-    members.forEach((m, k) => {
-      const x = MX[k];
-      const ask = k === 1 ? seg(t, 3.8, 4.2) * (1 - seg(t, 5.2, 5.6)) : 0;
-      const talk = k === 1 && t > 4.2 && t < 5.4 ? Math.sin(time * 7) * 5 : 0;
-      const vote = seg(t, 6.6 + k * 0.4, 7.0 + k * 0.4) * (1 - seg(t, 10.6, 11.2));
-      const turnPage = seg(t, 11.4 + k * 0.2, 11.9 + k * 0.2) * (1 - seg(t, 12.2 + k * 0.2, 12.6 + k * 0.2));
-      let hand: [number, number] = [x + 34 + turnPage * 10, 284 - turnPage * 6], hand2: [number, number] = [x + 24, 286];
-      if (ask > 0.01) hand = [lerp(x + 34, x + 30, ask), lerp(284, 196, ask)];
-      if (talk) hand = [x + 40 + talk, 250 + talk];
-      if (vote > 0.01) hand = [lerp(x + 34, x + 26, vote), lerp(284, 176, vote)];
-      const r = m({ x, face: 1, walk: 0, ph: 0, sit: true, hipY: 300, lean: 4 + ask * 3, look: k === 1 && ask > 0.3 ? 0.25 : count === k ? 0.1 : -0.05 + (point > 0.5 ? 0.3 : 0), hand, hand2 });
-      cards[k].setAttribute('x', String(r.hand[0] - 6)); cards[k].setAttribute('y', String(r.hand[1] - 20));
-      cards[k].setAttribute('opacity', String(vote > 0.5 ? 1 : 0));
-      set(papers[k], `M ${x + 26} 288 L ${x + 52} 288 L ${x + 50} 284 L ${x + 28} 284 Z`);
-    });
+    // ---- the student: explains (0-4.6), waits while it's written, answers (7.2-9), points at the pad (11-12.4), starts again
+    const explain = t < 4.8 || t > 14.6 ? 1 : 0;
+    const k = t % 4.8;   // beats within the explanation
+    let sh: [number, number] = [SX + 36, 284], sh2: [number, number] = [SX + 26, 287], slook = -0.02, slean = 3;
+    if (explain) {
+      if (k < 1.2) {            // both hands open, palms out: "the thing is..."
+        const o = seg(k, 0, 0.4) * (1 - seg(k, 1.0, 1.2));
+        sh = [lerp(SX + 36, SX + 58, o), lerp(284, 224 + Math.sin(time * 5) * 4, o)];
+        sh2 = [lerp(SX + 26, SX + 46, o), lerp(287, 232, o)];
+        slook = 0.12 * o;
+      } else if (k < 2.6) {     // counting points off on a raised finger, one, two
+        const o = seg(k, 1.2, 1.5) * (1 - seg(k, 2.4, 2.6));
+        const tap = Math.abs(Math.sin((k - 1.5) * Math.PI * 1.6)) * 6;
+        sh = [lerp(SX + 36, SX + 54, o), lerp(284, 204 - tap, o)];
+        sh2 = [lerp(SX + 26, SX + 48, o), lerp(287, 222, o)];
+        slean = 3 + 3 * o; slook = 0.06 * o;
+      } else if (k < 3.6) {     // a hand to the chest: "it's been hard for me"
+        const o = seg(k, 2.6, 2.9) * (1 - seg(k, 3.4, 3.6));
+        sh = [lerp(SX + 36, SX + 14, o), lerp(284, 222, o)];
+        slook = -0.18 * o;
+      } else {                  // a shrug, both hands up and out
+        const o = seg(k, 3.6, 3.9) * (1 - seg(k, 4.5, 4.8));
+        sh = [lerp(SX + 36, SX + 40, o), lerp(284, 222, o)];
+        sh2 = [lerp(SX + 26, SX - 2, o), lerp(287, 224, o)];
+        slook = 0.2 * o;
+      }
+    }
+    const answer = seg(t, 7.2, 7.5) * (1 - seg(t, 8.8, 9.1));
+    if (answer > 0.01) { sh = [lerp(SX + 36, SX + 56, answer), lerp(284, 244 + Math.sin(time * 6) * 4, answer)]; slook = 0.08 * answer; }
+    const lean = seg(t, 10.6, 11.0) * (1 - seg(t, 12.6, 13.0));
+    const nodS = t > 11 && t < 12.6 ? Math.sin((t - 11) * 9) * 0.1 : 0;
+    if (lean > 0.01) { sh = [lerp(SX + 36, 140, lean), lerp(284, 266, lean)]; slean = 3 + 7 * lean; slook = -0.15 * lean + nodS; }
+    student({ x: SX, face: 1, walk: 0, ph: 0, sit: true, hipY: 300, lean: slean, look: slook, hand: sh, hand2: sh2 });
+    // ---- the committee member: nods along, writes, asks, writes, shows the pad
+    const write1 = seg(t, 4.8, 5.1) * (1 - seg(t, 6.9, 7.2));
+    const ask = seg(t, 6.9, 7.2) * (1 - seg(t, 7.4, 7.6));
+    const write2 = seg(t, 8.9, 9.2) * (1 - seg(t, 10.1, 10.4));
+    const show = seg(t, 10.2, 10.7) * (1 - seg(t, 12.8, 13.3));
+    const writing = Math.max(write1, write2);
+    const nod = (t < 4.8 || t > 13.3) ? Math.max(0, Math.sin(time * 3.2)) * 0.12 : 0;
+    // the pad rests on the table in front of them; while writing the pen moves along a line
+    const scrib = (t * 2.2) % 1;
+    let mh: [number, number] = [MX - 38, 286], mh2: [number, number] = [MX - 70, 284];   // front hand on the table, pen hand near the pad
+    if (writing > 0.01) mh2 = [lerp(MX - 70, 172 + scrib * 12, writing), lerp(284, 283 - Math.abs(Math.sin(time * 18)) * 2, writing)];
+    if (ask > 0.01) mh = [lerp(MX - 38, MX - 70, ask), lerp(286, 232, ask)];
+    if (answer > 0.01) mh = [MX - 40, 286];
+    let px = 168, py = 286, prot = 0;            // the pad
+    if (show > 0.01) {
+      mh = [lerp(MX - 38, 186, show), lerp(286, 236, show)];
+      mh2 = [lerp(MX - 70, 172, show), lerp(284, 240, show)];
+      px = lerp(168, 168, show); py = lerp(286, 240, show); prot = -70 * show;
+    }
+    member({ x: MX, face: -1, walk: 0, ph: 0, sit: true, hipY: 300, lean: 3 + writing * 6 + show * 3, look: writing > 0.3 ? -0.32 : ask > 0.3 ? 0.08 : show > 0.3 ? -0.05 : nod - 0.02, hand: mh, hand2: mh2 });
+    // the pad: flat on the table, or held up and turned towards the student
+    const w = 26, hgt = lerp(3, 30, show);
+    pad.setAttribute('d', `M ${px - w / 2} ${py} L ${px + w / 2} ${py} L ${px + w / 2 + (show > 0.01 ? 0 : -3)} ${py - hgt} L ${px - w / 2 + (show > 0.01 ? 0 : 3)} ${py - hgt} Z`);
+    pad.setAttribute('transform', prot ? `rotate(${prot * 0.05} ${px} ${py})` : '');
+    lines.setAttribute('d', show > 0.6 ? `M ${px - 9} ${py - 22} l 18 0 M ${px - 9} ${py - 16} l 14 0 M ${px - 9} ${py - 10} l 17 0` : '');
+    // the pen in the writing hand
+    const ph_ = writing > 0.01 ? mh2 : null;
+    set(pen, ph_ ? `M ${ph_[0]} ${ph_[1]} l 6 -14` : `M ${MX - 74} ${284} l 4 -12`);
   };
 };
 
