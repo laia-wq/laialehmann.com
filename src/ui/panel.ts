@@ -1,7 +1,22 @@
-import { statusLabel, type Project } from '../content/projects';
+import { statusLabel, type Project, type ProjectSection } from '../content/projects';
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+/** escape, then turn **x** into <strong>x</strong> */
+const rich = (s: string) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+
+function section(sec: ProjectSection, h: string): string {
+  const paras = (xs?: string[]) => (xs ?? []).map((t) => `<p class="p-text">${rich(t)}</p>`).join('');
+  const list = sec.list?.length
+    ? `<ul class="p-list p-list--${sec.kind ?? 'features'}">${sec.list.map((x) => `<li>${rich(x)}</li>`).join('')}</ul>`
+    : '';
+  const inner = `${paras(sec.text)}${list}${paras(sec.after)}`;
+  return `<section class="p-section${sec.callout ? ' p-section--callout' : ''}">
+      <${h} class="p-heading">${esc(sec.heading)}</${h}>
+      ${inner}
+    </section>`;
+}
 
 const isPlaceholder = (href: string) => href.startsWith('TODO') || href.includes('TODO');
 
@@ -33,8 +48,10 @@ export function projectBody(p: Project, headingLevel: 2 | 3 = 2): string {
     ${status}
     <${h} class="p-title" id="p-title-${esc(p.id)}" tabindex="-1">${esc(p.title)}</${h}>
     <p class="p-summary">${esc(p.summary)}</p>
+    ${p.lead ? `<p class="p-lead">${rich(p.lead)}</p>` : ''}
     ${highlights}
     ${p.body.map((b) => `<p class="p-text">${esc(b)}</p>`).join('')}
+    ${(p.sections ?? []).map((sec) => section(sec, `h${headingLevel + 1}`)).join('')}
     ${gallery}
     ${stack}
     ${links}
