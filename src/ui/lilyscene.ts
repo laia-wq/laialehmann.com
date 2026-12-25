@@ -267,7 +267,7 @@ export class LilyScene {
     c.lineCap = 'round';
     const a0 = Math.min(1, this.rainAmt * 1.5);
     // two depths: far drops thin and faint, near drops darker
-    for (const [lo, hi, w, al] of [[0, 0.55, 1.0, 0.32], [0.55, 1.01, 1.6, 0.55]] as const) {
+    for (const [lo, hi, w, al] of [[0, 0.55, 1.1, 0.4], [0.55, 1.01, 1.7, 0.66]] as const) {
       c.strokeStyle = `rgba(${INK}, ${al * a0})`;
       c.lineWidth = w;
       c.beginPath();
