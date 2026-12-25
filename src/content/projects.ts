@@ -325,7 +325,7 @@ export const projects: Project[] = [
       {
         heading: "Where it stands",
         callout: true,
-        text: ["It's still too early to write about this one. I'm researching and talking to people first, and I'll add the full story once there's something real to show."],
+        text: ["Still working on it, sorry!"],
       },
     ],
     object: "flame",
@@ -505,7 +505,7 @@ export const projects: Project[] = [
       {
         heading: "Where it stands",
         callout: true,
-        text: ["I've just started on WARG's vision and geolocation work, so there isn't much to share yet. I'll write it up once I've built something worth showing."],
+        text: ["Still working on it, sorry!"],
       },
     ],
     object: 'drone',
