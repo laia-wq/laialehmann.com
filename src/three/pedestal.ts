@@ -135,7 +135,7 @@ function turnedWood(): THREE.MeshPhysicalMaterial {
 
 async function plaqueMaterials(name: string, role: string) {
   try {
-    await Promise.all([document.fonts.load('500 120px "Cormorant Garamond"'), document.fonts.load('500 40px "Inter Variable"')]);
+    await Promise.all([document.fonts.load('500 120px "Fraunces Variable"'), document.fonts.load('500 40px "Space Grotesk"')]);
   } catch { /* system fallback */ }
   const W = 1024, H = 256;
   const h = document.createElement('canvas');
@@ -154,10 +154,10 @@ async function plaqueMaterials(name: string, role: string) {
   g.fillStyle = '#202020';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.font = '500 104px "Cormorant Garamond", Georgia, serif';
+  g.font = '500 104px "Fraunces Variable", Georgia, serif';
   g.fillText(name, W / 2, H * 0.43);
   (g as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = '10px';
-  g.font = '600 26px "Inter Variable", system-ui, sans-serif';
+  g.font = '600 26px "Space Grotesk", system-ui, sans-serif';
   g.fillText(role.toUpperCase(), W / 2, H * 0.74);
   g.filter = 'blur(1.2px)';
   g.drawImage(h, 0, 0);

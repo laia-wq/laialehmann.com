@@ -4,8 +4,8 @@ import * as THREE from 'three';
 export async function plaqueTexture(name: string, role: string): Promise<THREE.CanvasTexture> {
   try {
     await Promise.all([
-      document.fonts.load('500 120px "Cormorant Garamond"'),
-      document.fonts.load('500 40px "Inter Variable"'),
+      document.fonts.load('500 120px "Fraunces Variable"'),
+      document.fonts.load('500 40px "Space Grotesk"'),
     ]);
   } catch {
     /* fall back to system fonts */
@@ -33,8 +33,8 @@ export async function plaqueTexture(name: string, role: string): Promise<THREE.C
     g.fillStyle = 'rgba(60,45,32,0.9)';
     g.fillText(text, W / 2, y);
   };
-  engrave(name, '500 118px "Cormorant Garamond", Georgia, serif', H * 0.43, 2);
-  engrave(role.toUpperCase(), '500 30px "Inter Variable", system-ui, sans-serif', H * 0.75, 9);
+  engrave(name, '500 118px "Fraunces Variable", Georgia, serif', H * 0.43, 2);
+  engrave(role.toUpperCase(), '500 30px "Space Grotesk", system-ui, sans-serif', H * 0.75, 9);
 
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

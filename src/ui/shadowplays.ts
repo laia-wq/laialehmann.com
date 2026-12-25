@@ -793,7 +793,7 @@ export const calendarPlay: Play = (svg, PW) => {
     el('circle', { cx: x, cy: Y, r: 14, fill: '#f4e1c0', 'stroke-width': 3 }, room);
     fills.push(el('circle', { cx: x, cy: Y, r: 14, stroke: 'none', opacity: 0 }, room));
     ticks.push(el('path', { d: `M ${x - 6} ${Y} l 4 5 l 8 -10`, fill: 'none', stroke: '#f4e1c0', 'stroke-width': 3, opacity: 0 }, room));
-    const n = el('text', { x, y: Y + 34, 'font-size': 15, 'text-anchor': 'middle', 'font-family': 'Georgia, serif', stroke: 'none' }, room);
+    const n = el('text', { x, y: Y + 34, 'font-size': 15, 'text-anchor': 'middle', 'font-family': "'Space Grotesk', sans-serif", stroke: 'none' }, room);
     n.textContent = String(i + 1);
   });
   const cap = el('g', {}, room);
