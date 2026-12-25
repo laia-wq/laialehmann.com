@@ -113,11 +113,7 @@ export class Pages {
           <p class="page-eyebrow">${projects.length} projects</p>
           <h2 class="page-title" tabindex="-1" data-focus>Projects</h2>
         </header>
-        ${groups.filter((g) => g.ps.length).map((g) => `
-          <section class="pgroup">
-            <h3 class="pgroup-name">${esc(g.room)}${g.where ? `<span>${esc(g.where)}</span>` : ''}</h3>
-            <ul class="pgrid">${g.ps.map((p) => this.card(p)).join('')}</ul>
-          </section>`).join('')}
+        <ul class="pgrid pgrid-all">${groups.flatMap((g) => g.ps).map((p) => this.card(p)).join('')}</ul>
       </div>`;
   }
 
