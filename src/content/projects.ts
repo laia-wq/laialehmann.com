@@ -481,7 +481,7 @@ export const projects: Project[] = [
   },
   {
     id: 'wrl',
-    title: "Standalone VR Headset: IMU Bring-up on the RB5",
+    title: "Motion Sensor Bring-up for a Standalone VR Headset",
     status: "team",
     summary: "Hardware description and data path for a motion sensor in a student-built VR headset.",
     lead: "Standalone is a team project to build a VR headset that runs on its own, without a PC attached. It runs Linux on a Qualcomm RB5 board and needs a motion sensor (an ST LSM6DSV16X IMU) so the headset can tell how your head moves. I'm on the firmware side. My part is teaching the board that the sensor exists and working out how applications will read its data. I took it on because how a Linux board discovers its hardware was a black box to me, and I wanted to open it.",
