@@ -319,9 +319,7 @@ export const projects: Project[] = [
     title: "Pipe-Exploring Robot Swarm",
     status: 'in-progress',
     summary: "Small, simple robots that go into underground pipes through one opening, explore every branch on their own, and come back with a map and video.",
-    body: [
-      "Small, simple robots that go into underground pipes through one opening, explore the branches on their own, and come back with a map and video of what's inside.",
-    ],
+    body: [],
     lead: "I'm building a team of small, simple robots that go into underground pipes through one opening, explore the branches on their own, and come back with a map and video of what's inside.",
     sections: [
       {
