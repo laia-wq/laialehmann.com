@@ -899,7 +899,21 @@ def gondola(x, y, a, L=1.6):
     lantern(tuple(e), 0.55)
 
 def moor(post, boat_pt):
-    limb(Vector(post) + Vector((0, 0, 0.25)), Vector(boat_pt), 0.006, varied('rope', (0.6, 0.52, 0.38), 0.05, 0.9))
+    """A slack mooring line: a few turns round the post, then hanging in a curve
+    that dips towards the water before rising to the boat's cleat."""
+    rm = varied('rope', (0.6, 0.52, 0.38), 0.05, 0.9)
+    a = Vector(post) + Vector((0, 0, 0.18)); b = Vector(boat_pt)
+    for k in range(3):   # turns round the post
+        cyl('mooring_turn', tuple(Vector(post) + Vector((0, 0, 0.14 + k * 0.022))), 0.056, 0.012, rm, verts=12)
+    L = (b - a).length; n = 24
+    sag = min(0.55, 0.22 * L + 0.05)
+    pts = []
+    for i in range(n + 1):
+        t = i / n
+        q = a.lerp(b, t); q.z -= sag * 4 * t * (1 - t)
+        q.z = max(q.z, 0.012)   # where it touches, it lies on the water
+        pts.append(q)
+    for p0, p1 in zip(pts, pts[1:]): limb(p0, p1, 0.0065, rm)
 
 weathered = wood('weathered', (0.27, 0.23, 0.19), 7)
 weathered2 = wood('weathered2', (0.33, 0.27, 0.2), 7)
@@ -2081,7 +2095,7 @@ def _sack(name, at, R, H, yaw, open_top, seed):
     for k in range(K + 1):
         t = k / K
         if open_top:
-            prof = 0.62 + 0.5 * math.sin(math.pi * min(1, t * 1.05)) ** 0.7 + 0.25 * max(0, t - 0.8) / 0.2   # wide belly, rim rolled open
+            prof = 0.92 + 0.14 * math.sin(math.pi * t) - 0.1 * (1 - min(1, t * 6)) + 0.22 * max(0, t - 0.82) / 0.18   # squat, straight-sided, rim rolled open
         else:
             prof = (0.62 + 0.5 * math.sin(math.pi * min(1, t / 0.8)) ** 0.7) if t < 0.8 else 0.62 * (1 - (t - 0.8) / 0.2) * 0.55 + 0.06
         ring = []
@@ -2111,10 +2125,13 @@ def _sack(name, at, R, H, yaw, open_top, seed):
     o.modifiers.new('smooth', 'SUBSURF').levels = 1
     return o, Vector(at) + Vector((0, 0, H))
 
-def rubbish_bag(at, r, yaw=0.0, tall=2.1):
+def rubbish_bag(at, r, yaw=0.0, tall=2.1, pale=False):
     """A small full bin bag, tied: two ears flopped over a twisted neck."""
     o, top = _sack('bin_bag', at, r, r * tall, yaw, False, int(at[0] * 997))
     bagm = _bag_mat()
+    if pale:
+        bagm = varied('bin_bag_white', (0.72, 0.72, 0.7), 0.08, 0.6, bump=0.3, bump_scale=300)
+        o.data.materials[0] = bagm
     cyl('bin_bag_neck', tuple(top + Vector((0, 0, r * 0.08))), r * 0.07, r * 0.2, bagm, verts=10, r2=r * 0.04)
     for sg in (-1, 1):
         e_ = sphere('bin_bag_ear', tuple(top + Vector((sg * r * 0.15, 0, r * 0.2))), r * 0.12, bagm, 10, (1.7, 0.5, 0.8))
@@ -2123,13 +2140,14 @@ def rubbish_bag(at, r, yaw=0.0, tall=2.1):
 def open_rubbish_bag(at, r, yaw=0.0):
     """A big bin bag left open on a step, rubbish showing at the top: a takeaway box,
     crumpled paper, a bottle neck, a drink can."""
-    H = r * 1.55
+    H = r * 1.15
     o, top = _sack('bin_bag_open', at, r, H, yaw, True, int(at[0] * 991))
+    o.scale = (1.25, 0.82, 1.0)   # slumped wide, not a ball
     R_ = Matrix.Rotation(yaw, 3, 'Z'); Q = lambda x, y, z: Vector(at) + R_ @ Vector((x, y, z))
     E = lambda rx, ry, rz: (R_ @ Matrix.Rotation(rz, 3, 'Z') @ Matrix.Rotation(ry, 3, 'Y') @ Matrix.Rotation(rx, 3, 'X')).to_euler()
     zt = H * 0.8
     # a mound of rubbish filling the bag to just under the rim
-    sphere('bin_fill', tuple(Q(0, 0, zt - r * 0.35)), r * 0.82, _bag_mat(), 16, (1.1, 0.95, 0.5))
+    sphere('bin_fill', tuple(Q(0, 0, zt - r * 0.3)), r * 0.85, _bag_mat(), 16, (1.35, 0.8, 0.4))
     paper = varied('bin_paper', (0.78, 0.76, 0.7), 0.08, 0.9, bump=0.9, bump_scale=300)
     news = varied('bin_news', (0.6, 0.58, 0.54), 0.1, 0.9, bump=0.9, bump_scale=300)
     for k, (x, y, s_, m) in enumerate(((-0.4, 0.25, 0.36, paper), (0.38, -0.3, 0.32, news), (0.0, 0.48, 0.28, paper), (-0.15, -0.45, 0.3, news), (0.5, 0.25, 0.26, paper))):
@@ -2169,10 +2187,10 @@ def cardboard_box(at, size, yaw, open_flaps=False):
 
 g0 = 0.26                  # the pavement under B
 # rubbish set out against B: boxes at the back on the ground, bags in front, nothing interpenetrating
-cardboard_box((1.36, 2.12, g0), (0.24, 0.16, 0.2), 0.05)                   # taped shut
-cardboard_box((1.36, 2.12, g0 + 0.2), (0.17, 0.12, 0.11), -0.12)           # a smaller one stacked on it
-cardboard_box((1.66, 2.13, g0), (0.2, 0.14, 0.15), -0.08, open_flaps=True)  # open, flaps out
-rubbish_bag((1.66, 2.13, g0 + 0.005), 0.046, 0.3, tall=3.3)          # a small tied bag dropped in the open box
+cardboard_box((1.84, 2.12, g0), (0.24, 0.16, 0.2), 0.05)                   # taped shut
+cardboard_box((1.84, 2.12, g0 + 0.2), (0.17, 0.12, 0.11), -0.12)           # a smaller one stacked on it
+cardboard_box((1.53, 2.13, g0), (0.2, 0.14, 0.15), -0.08, open_flaps=True)  # open, flaps out
+rubbish_bag((1.53, 2.13, g0 + 0.07), 0.046, 0.3, tall=3.0, pale=True)   # a white kitchen bag, sitting up out of the box          # a small tied bag dropped in the open box
 open_rubbish_bag((0.82, 2.1, 0.36), 0.11, 0.5)            # a big open bag on the doorstep
 # an old town bike leaning on the bakery's canal side, baguettes in the basket
 _b = set(bpy.data.objects.keys()); EX.bicycle((-2.615, -0.8, 0.341), math.pi / 2, -0.12, iron); GROUPS_NEW = {'bike': set(bpy.data.objects.keys()) - _b}
