@@ -678,6 +678,6 @@ export const person = {
   phraseEm: 'the overlooked.',
   tagLeft: 'systems design engineering',
   tagRight: 'recently: syde @uwaterloo',
-  invite: 'Every yellow window is one of my projects. Click one to look inside.',
+  invite: 'every yellow window is one of my projects, click one to look inside',
   scholarships: ["President's Scholarship of Distinction", 'Joyce A. Borrie and George W. Stevenson Memorial Scholarship'],
 };
