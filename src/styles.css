@@ -728,16 +728,8 @@ html[data-mode='scene'] .panel { z-index: 8; }
 .article-nav a:last-child { text-align: right; }
 .article-nav a:hover { border-color: rgba(227, 180, 106, 0.45); }
 .article-nav span { font: 500 10.5px/1 var(--mono, ui-monospace, monospace); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-faint); }
-/* profile: a portrait in an arched window frame, the words beside it */
+/* profile: clipped prints, the words beside them */
 .profile { display: grid; grid-template-columns: minmax(240px, 380px) minmax(0, 1fr); gap: clamp(32px, 6vw, 88px); align-items: start; }
-.portrait { margin: 0; position: sticky; top: 100px; }
-.portrait-frame { position: relative; aspect-ratio: 4 / 5; border-radius: 999px 999px 18px 18px; overflow: hidden; padding: 10px;
-  background: linear-gradient(160deg, #3a2a1f, #22180f); box-shadow: 0 0 0 1px rgba(239, 227, 207, 0.16), 0 30px 80px -30px rgba(255, 190, 110, 0.35); }
-.portrait-frame img, .portrait-empty { width: 100%; height: 100%; border-radius: 999px 999px 10px 10px; object-fit: cover; display: block; }
-.portrait-empty { display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, #f3d9a6 0%, #d9a65f 45%, #7a4f26 100%); }
-.portrait-empty span { font: italic 500 clamp(64px, 9vw, 110px)/1 'Cormorant Garamond', Georgia, serif; color: rgba(40, 24, 10, 0.55); }
-.portrait figcaption { margin-top: 16px; text-align: center; font: italic 500 19px/1.4 'Cormorant Garamond', Georgia, serif; color: var(--ink-soft); }
-.portrait figcaption em { color: var(--accent); }
 .profile-role { margin: 14px 0 0; font: 500 12px/1.4 var(--mono, ui-monospace, monospace); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-faint); }
 .profile-intro { margin: 22px 0 0; max-width: 58ch; font: 500 clamp(21px, 2.1vw, 25px)/1.5 'Cormorant Garamond', Georgia, serif; color: var(--ink); }
 .profile-counts { list-style: none; margin: 30px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px; }
@@ -756,12 +748,51 @@ html[data-mode='scene'] .panel { z-index: 8; }
 .profile-cta:hover { text-decoration: underline; text-underline-offset: 4px; }
 @media (max-width: 820px) {
   .profile { grid-template-columns: 1fr; }
-  .portrait { position: static; width: min(300px, 80%); margin: 0 auto; }
+  .snaps { position: static; width: min(300px, 78%); margin: 0 auto 20px; }
   .profile-facts { grid-template-columns: 1fr; }
   .article-nav { grid-template-columns: 1fr; }
   .article-nav a:last-child { text-align: left; }
   .page-home { font-size: 10.5px; }
 }
 @media (prefers-reduced-motion: reduce) { .page, .pcard { transition: none; } }
-.portrait-frame img[hidden] { display: none; }
-.portrait-frame > * { position: absolute; inset: 10px; width: auto; height: auto; }
+
+/* email: a button that copies the address, styled like the links beside it */
+.copy-email { position: relative; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; font: inherit; color: inherit; }
+.top-links .copy-email { font-family: var(--mono); color: var(--cream-dim); font-size: 12px; letter-spacing: 0.24em; text-transform: uppercase; transition: color 0.2s; }
+.top-links .copy-email:hover, .top-links .copy-email:focus-visible { color: var(--cream); }
+.profile-links .copy-email { padding: 10px 16px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink); font-size: 13px; letter-spacing: 0.04em; }
+.profile-links .copy-email:hover { border-color: rgba(227, 180, 106, 0.5); }
+.copy-tip { position: absolute; left: 50%; top: calc(100% + 8px); transform: translate(-50%, -4px); opacity: 0; pointer-events: none; white-space: nowrap;
+  font: 500 11px/1 var(--mono, ui-monospace, monospace); letter-spacing: 0.08em; text-transform: none; color: #1b140e; background: #efe3cf;
+  padding: 6px 9px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); transition: opacity 0.18s, transform 0.18s; }
+.copy-email.is-copied .copy-tip { opacity: 1; transform: translate(-50%, 0); }
+@media (max-width: 720px) { .top-links .copy-email { font-size: 10px; letter-spacing: 0.15em; } }
+
+/* profile photos: prints clipped together, slightly askew; click to shuffle */
+.snaps { margin: 0; position: sticky; top: 100px; }
+.snap-stack { position: relative; display: block; width: 100%; aspect-ratio: 4 / 5; padding: 0; border: 0; background: none; cursor: pointer; }
+.snap { position: absolute; inset: 4% 6% 6% 4%; background: #f6f1e7; padding: 10px 10px 34px; border-radius: 3px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 14px 30px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.26s, filter 0.3s; transform-origin: 50% 8%; }
+.snap img, .snap-empty { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 1px; }
+.snap img[hidden] { display: none; }
+.snap-empty { display: grid; place-items: center; }
+.snap-empty-0 { background: radial-gradient(ellipse at 50% 42%, #f3d9a6 0%, #d9a65f 48%, #7a4f26 100%); }
+.snap-empty-1 { background: linear-gradient(170deg, #2a3446 0%, #1c2433 55%, #3b2c22 100%); }
+.snap-empty-2 { background: linear-gradient(160deg, #4a3a2c 0%, #2d241d 100%); }
+.snap-empty span { font: italic 500 clamp(56px, 8vw, 96px)/1 'Cormorant Garamond', Georgia, serif; color: rgba(40, 24, 10, 0.55); }
+.snap[data-pos='0'] { z-index: 3; transform: rotate(-3.5deg); }
+.snap[data-pos='1'] { z-index: 2; transform: translate(9%, 3%) rotate(5deg); filter: brightness(0.9); }
+.snap[data-pos='2'] { z-index: 1; transform: translate(-5%, 5%) rotate(-9deg); filter: brightness(0.8); }
+.snap-stack:hover .snap[data-pos='0'], .snap-stack:focus-visible .snap[data-pos='0'] { transform: translate(-2%, -1.5%) rotate(-5deg); }
+.snap-stack:hover .snap[data-pos='1'] { transform: translate(13%, 2%) rotate(7deg); }
+.snap-stack:hover .snap[data-pos='2'] { transform: translate(-9%, 6%) rotate(-11deg); }
+.snap.is-leaving { transform: translate(-30%, 8%) rotate(-16deg) !important; opacity: 0.0; }
+.snap-clip { position: absolute; z-index: 4; top: -6%; left: 58%; width: 9%; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.35)); pointer-events: none;
+  transform: rotate(8deg); transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.snap-stack:hover .snap-clip { transform: rotate(4deg) translateY(-2%); }
+.snap-stack:focus-visible { outline: none; }
+.snap-stack:focus-visible .snap[data-pos='0'] { box-shadow: 0 0 0 2px rgba(227, 180, 106, 0.8), 0 14px 30px rgba(0, 0, 0, 0.45); }
+.snap-hint { margin-top: 18px; text-align: center; font: 500 11px/1 var(--mono, ui-monospace, monospace); letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-soft); opacity: 0.7; }
+@media (prefers-reduced-motion: reduce) { .snap, .snap-clip { transition: none; } }
+@media (max-width: 820px) { .snaps { position: static; width: min(300px, 78%); margin: 0 auto 20px; } }

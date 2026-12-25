@@ -268,17 +268,6 @@ export const projects: Project[] = [
     object: "snow",
   },
   {
-    id: 'bridgeway',
-    title: 'Bridgeway',
-    status: 'shipped',
-    summary: 'UWPM ProdCon case competition: a lecture companion, shipped in one day.',
-    body: [
-      'Built in a single day for first-year students with learning differences. During a lecture you flag where you got lost, get an AI explanation at the depth you choose, then practise.',
-      'Instructors only see anonymized trends, never individual students.',
-    ],
-    object: 'bridge',
-  },
-  {
     id: 'lily-and-rain',
     title: "Lilies & Rain",
     status: "in-progress",
@@ -489,14 +478,6 @@ export const projects: Project[] = [
       },
     ],
     stack: ["Policy review", "Student survey data", "Committee voting", "Public speaking"],
-  },
-  {
-    id: 'physics-olympics',
-    title: 'UBC Physics Olympics',
-    status: 'community',
-    summary: 'Team lead. A concave-mirror light design, top 10 of 30+ schools.',
-    body: ['Led our team’s concave-mirror light design, placing in the top 10 of more than 30 schools.'],
-    object: 'mirror',
   },
 ];
 

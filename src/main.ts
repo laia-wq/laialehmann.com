@@ -52,9 +52,8 @@ const ROOMS: { room: string; where: string; ids: string[] }[] = [
   { room: 'Pipe-exploring robots', where: 'the blue house', ids: ['pipe-swarm'] },
   { room: 'The workshop', where: 'the tall brick house', ids: ['brita-robot'] },
   { room: 'Design teams', where: 'the tall brick house', ids: ['wrl', 'warg', 'medtechresolve'] },
-  { room: 'Hackathons & competitions', where: 'the attic', ids: ['bridgeway', 'physics-olympics'] },
   { room: 'Community', where: 'the bakery', ids: ['community', 'wusa'] },
-  { room: 'Late night projects', where: 'the houseboat', ids: ['forest-loss', 'physics-engine', 'signwise'] },
+  { room: 'Where it all started', where: 'the houseboat', ids: ['forest-loss', 'physics-engine', 'signwise'] },
 ];
 
 const escHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -73,9 +72,31 @@ const ICONS = {
   lights: '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="14.5" r="10" fill="var(--halo, #ffd08a)" opacity="0.16"/><path d="M11.6 10.4h8.8l-1.3 9h-6.2z" fill="var(--bulb, #ffd08a)"/><path d="M11.6 10.4h8.8l-1.3 9h-6.2zM16 10.4v9" fill="none" stroke="#d9b98a" stroke-width="1.2" stroke-linejoin="round"/><path d="M10.4 10.6h11.2L18.8 6.4h-5.6z" fill="#d9b98a"/><circle cx="16" cy="4.9" r="1.2" fill="#d9b98a"/><rect x="12.4" y="19.2" width="7.2" height="2" rx="0.8" fill="#d9b98a"/><rect x="15.1" y="21" width="1.8" height="6.4" fill="#a8916f"/><rect x="12.6" y="27.2" width="6.8" height="1.8" rx="0.8" fill="#a8916f"/></svg>',
 };
 
+async function copyText(t: string) {
+  try { await navigator.clipboard.writeText(t); return true; } catch { /* fall through */ }
+  const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch { ok = false; }
+  ta.remove(); return ok;
+}
+document.addEventListener('click', async (e) => {
+  const b = (e.target as HTMLElement).closest('.copy-email') as HTMLButtonElement | null;
+  if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const ok = await copyText(b.dataset.email || '');
+  const tip = b.querySelector('.copy-tip') as HTMLElement;
+  tip.textContent = ok ? 'Copied' : (b.dataset.email || '');
+  b.classList.add('is-copied');
+  clearTimeout(Number(b.dataset.t || 0));
+  b.dataset.t = String(window.setTimeout(() => { b.classList.remove('is-copied'); tip.textContent = ''; }, 1800));
+});
+
 async function bootScene() {
   document.documentElement.dataset.mode = 'scene';
-  const links = person.contact.map((l) => `<a href="${escHtml(l.href)}"${l.href.startsWith('mailto:') ? '' : ' target="_blank" rel="noopener"'}>${escHtml(l.label)}</a>`).join('');
+  // email copies the address (no mail app opens); the others open in a new tab
+  const links = person.contact.map((l) => l.href.startsWith('mailto:')
+    ? `<button type="button" class="copy-email" data-email="${escHtml(l.href.slice(7))}" aria-label="Copy email address">${escHtml(l.label)}<span class="copy-tip" role="status" aria-live="polite"></span></button>`
+    : `<a href="${escHtml(l.href)}" target="_blank" rel="noopener">${escHtml(l.label)}</a>`).join('');
   app.innerHTML = `
     <header class="canal-top">
       <div class="sig-block">

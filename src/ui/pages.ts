@@ -154,12 +154,20 @@ export class Pages {
     const teams = projects.filter((p) => p.status === 'team').length;
     this.body.innerHTML = `
       <div class="page-wrap profile">
-        <figure class="portrait">
-          <div class="portrait-frame">
-            <img src="./profile/photo.jpg" alt="${esc(person.name)}" decoding="async" hidden onerror="this.remove()">
-            <div class="portrait-empty" aria-hidden="true"><span>${esc(initials)}</span></div>
-          </div>
-          <figcaption>${esc(person.greeting)} ${esc(person.phraseLead)} <em>${esc(person.phraseEm)}</em></figcaption>
+        <figure class="snaps" aria-label="Photos of ${esc(person.name)}">
+          <button type="button" class="snap-stack" aria-label="Shuffle the photos">
+            ${[0, 1, 2].map((k) => `
+            <span class="snap" data-k="${k}">
+              <img src="./profile/${k === 0 ? 'photo' : `photo-${k + 1}`}.jpg" alt="" decoding="async" hidden>
+              <span class="snap-empty snap-empty-${k}" aria-hidden="true">${k === 0 ? `<span>${esc(initials)}</span>` : ''}</span>
+            </span>`).join('')}
+            <svg class="snap-clip" viewBox="0 0 40 110" aria-hidden="true">
+              <defs><linearGradient id="clip-steel" x1="0" x2="1"><stop offset="0" stop-color="#8d9196"/><stop offset="0.45" stop-color="#f1f2f3"/><stop offset="1" stop-color="#9a9ea3"/></linearGradient></defs>
+              <path d="M14 98V26a8 8 0 0 1 16 0v62a13 13 0 0 1-26 0V16a10 10 0 0 1 20 0" fill="none" stroke="#4b4f54" stroke-width="5.2" stroke-linecap="round" opacity="0.35" transform="translate(1.5 2)"/>
+              <path d="M14 98V26a8 8 0 0 1 16 0v62a13 13 0 0 1-26 0V16a10 10 0 0 1 20 0" fill="none" stroke="url(#clip-steel)" stroke-width="4.2" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <figcaption class="snap-hint">tap to shuffle</figcaption>
         </figure>
         <div class="profile-text">
           <p class="page-eyebrow">Profile</p>
@@ -176,7 +184,22 @@ export class Pages {
           <a class="profile-cta" href="#projects">See the projects →</a>
         </div>
       </div>`;
-    const img = this.body.querySelector('.portrait img') as HTMLImageElement;
-    img.addEventListener('load', () => { img.hidden = false; this.body.querySelector('.portrait-empty')?.remove(); });
+    // the prints: photo.jpg on top, photo-2.jpg and photo-3.jpg behind (a missing one stays a blank print);
+    // a click sends the top print to the back
+    const stack = this.body.querySelector('.snap-stack') as HTMLButtonElement;
+    const snaps = [...stack.querySelectorAll<HTMLElement>('.snap')];
+    snaps.forEach((sn) => {
+      const im = sn.querySelector('img') as HTMLImageElement;
+      im.addEventListener('load', () => { im.hidden = false; sn.querySelector('.snap-empty')?.remove(); sn.classList.add('has-photo'); });
+      im.addEventListener('error', () => im.remove());
+    });
+    let order = snaps.map((_, i) => i);
+    const lay = () => order.forEach((k, pos) => { snaps[k].dataset.pos = String(pos); });
+    lay();
+    stack.addEventListener('click', () => {
+      const top = snaps[order[0]];
+      top.classList.add('is-leaving');
+      window.setTimeout(() => { top.classList.remove('is-leaving'); order = [...order.slice(1), order[0]]; lay(); }, 260);
+    });
   }
 }
