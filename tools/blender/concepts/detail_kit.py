@@ -510,16 +510,22 @@ def dress_closeup(sc, kind, region, windows_u=(), shutter_paint=None, robot=Fals
     if kind in ('design', 'shop', 'swarm', 'watif', 'lilies'):
         shutters = [o for o in objs if base(o) == 'shutter' and _inside(o, region)]
         louvres = [o for o in objs if base(o) == 'louvre']
+        # every window near here, so each shutter hinges toward its own window (neighbours' too)
+        wus = list(windows_u)
+        for pn in objs:
+            if base(pn) in ('pane', 'sash_frost0', 'sash_frost1', 'sash_frost2') and _inside(pn, (x0 - 0.8, x1 + 0.8, y0 - 0.3, y1 + 0.3, z0 - 0.5, z1 + 0.5)):
+                plo, phi = _bbox(pn); pc = (plo + phi) / 2
+                if (phi - plo).z > 0.25: wus.append(pc.x if (phi - plo).x >= (phi - plo).y else pc.y)
         for o in shutters:
             lo, hi = _bbox(o); c = (lo + hi) / 2
             ax = 0 if (hi - lo).x > (hi - lo).y else 1
             along = c.x if ax == 0 else c.y
-            wu = min(windows_u, key=lambda u: abs(u - along)) if windows_u else along
+            wu = min(wus, key=lambda u: abs(u - along)) if wus else along
             hinge = 1 if wu > along else -1
             col = shutter_paint or _base_colour(o.active_material)
             paint = WCU.painted_wood('dk_shutter_%.2f%.2f%.2f' % col, col)
             W0 = (hi - lo)[ax]
-            narrow = {'watif': 0.16, 'design': 0.06}.get(kind, 0.0) if not robot else 0.14
+            narrow = {'watif': 0.05, 'design': 0.06}.get(kind, 0.0) if not robot else 0.05
             # a down pipe running over the free edge: give it room
             for pp in pipes:
                 plo, phi = _bbox(pp)

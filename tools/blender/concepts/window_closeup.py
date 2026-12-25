@@ -549,13 +549,38 @@ def zoom_generic(sc, street_cam, G, zid):
         if o.type == 'MESH' and not o.hide_render and o.name.split('.')[0] == 'shutter':
             lo, hi = ZP._bb(o)
             if any((((lo + hi) / 2) - c).length < 1.0 for _, c, *_ in wins): shs.append((o, lo, hi))
+    def _squeeze(o_, ax_, new_lo, new_hi):
+        """Remap a shutter slab's width along axis ax_ to [new_lo, new_hi] (None keeps that edge)."""
+        lo_, hi_ = ZP._bb(o_)
+        nl = lo_[ax_] if new_lo is None else new_lo; nh = hi_[ax_] if new_hi is None else new_hi
+        if nh - nl < 0.05: return
+        if o_.data.users > 1: o_.data = o_.data.copy()
+        M = o_.matrix_world; Mi = M.inverted()
+        for v in o_.data.vertices:
+            w = M @ v.co
+            w[ax_] = nl + (w[ax_] - lo_[ax_]) * (nh - nl) / max(1e-6, hi_[ax_] - lo_[ax_])
+            v.co = Mi @ w
+        o_.data.update()
+        # its street louvre bars go with it (the close-up rebuilds the slats)
+        for lv in sc.objects:
+            if lv.type == 'MESH' and lv.name.split('.')[0] == 'louvre':
+                llo, lhi = ZP._bb(lv); lc = (llo + lhi) / 2
+                if lo_.x - 0.01 < lc.x < hi_.x + 0.01 and lo_.y - 0.01 < lc.y < hi_.y + 0.01 and lo_.z - 0.01 < lc.z < hi_.z + 0.01:
+                    lv.hide_render = True
     gone = []
     for i, (a_, alo, ahi) in enumerate(shs):
         for b_, blo, bhi in shs[i + 1:]:
             if a_ in gone or b_ in gone: continue
             ox = min(ahi.x, bhi.x) - max(alo.x, blo.x); oy = min(ahi.y, bhi.y) - max(alo.y, blo.y)
             if ox > 0.02 and oy > -0.01 and min(ahi.z, bhi.z) - max(alo.z, blo.z) > 0.1 or (oy > 0.02 and ox > -0.01 and min(ahi.z, bhi.z) - max(alo.z, blo.z) > 0.1):
-                gone.append(b_)
+                # two shutters overlapping (neighbouring windows'): keep both, trimmed to
+                # meet at the middle of the overlap with a thin gap, side by side
+                ax_ = 0 if ox > 0.02 else 1
+                mid = (max(alo[ax_], blo[ax_]) + min(ahi[ax_], bhi[ax_])) / 2
+                first, second = (a_, b_) if (alo[ax_] + ahi[ax_]) < (blo[ax_] + bhi[ax_]) else (b_, a_)
+                _squeeze(first, ax_, None, mid - 0.008); _squeeze(second, ax_, mid + 0.008, None)
+                print('ZOOM shutters side by side', first.name, second.name)
+    shs = [(o_, *ZP._bb(o_)) for o_, _l, _h in shs]
     # each louvre belongs to the shutter whose centre is nearest; drop the gone ones'
     sc_ = [(o_, (lo_ + hi_) / 2) for o_, lo_, hi_ in shs]
     for o in sc.objects:

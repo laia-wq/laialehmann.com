@@ -238,8 +238,8 @@ export class LilyScene {
       this.panes.forEach((_, k) => {
         const [a, b, cc, d, e, f] = this.paneM(k);
         c.setTransform(a * s, b * s, cc * s, d * s, e * s, f * s);
-        // the rain panes keep only the front row: the blurred back row made them busy
-        if (!(which === 'back' && this.panes[k].kind === 'rain')) for (const L of this.rows[k][which]) drawLily(c, L, t + (which === 'back' ? 0.7 : 0));
+        // only the crisp front row: the blurred back row made the panes busy
+        if (which !== 'back') for (const L of this.rows[k][which]) drawLily(c, L, t);
         if (which === 'front' && this.panes[k].kind === 'rain' && this.rainAmt > 0.01) this.drawRainInk(c, k, t);
       });
     }

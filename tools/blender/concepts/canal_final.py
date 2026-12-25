@@ -2012,13 +2012,80 @@ _b = set(bpy.data.objects.keys()); pulley_basket((-2.84, -0.12, 1.72), (-2.62, 1
 wire((-4.6, 1.2, 4.3), (-0.95, 2.2, 3.7), 0.5)
 wire((-2.85, -2.8, 3.2), (3.1, 0.3, 3.4), 0.9)
 crates(-4.3, 0.95, 0.28); crates(3.3, -0.1, 0.28)
-# bicycle against B
-bw = Vector((1.5, 2.12, 0.42))
-for dx in (-0.22, 0.22):
-    cyl('bike_wheel', tuple(bw + Vector((dx, 0, 0))), 0.16, 0.02, iron, verts=24, rot=(math.pi / 2, 0, 0))
-limb(bw + Vector((-0.22, 0, 0)), bw + Vector((0.0, 0, 0.18)), 0.01, varied('bikeframe', (0.5, 0.15, 0.12), 0.05, 0.4))
-limb(bw + Vector((0.22, 0, 0)), bw + Vector((0.0, 0, 0.18)), 0.01, varied('bikeframe', (0.5, 0.15, 0.12), 0.05, 0.4))
-limb(bw + Vector((0.0, 0, 0.18)), bw + Vector((0.2, 0, 0.3)), 0.01, varied('bikeframe', (0.5, 0.15, 0.12), 0.05, 0.4))
+# rubbish against B: two wheelie bins (one lid propped on a full bag) and two tied bags
+def wheelie_bin(at, yaw, colour, lid_open=0.0):
+    R_ = Matrix.Rotation(yaw, 3, 'Z'); Pb = lambda x, y, z: Vector(at) + R_ @ Vector((x, y, z))
+    E_ = lambda extra=Matrix.Identity(3): (R_ @ extra).to_euler()
+    plastic = varied('bin_' + '%.2f' % colour[0], colour, 0.04, 0.55)
+    dark = solid('bin_rubber', (0.03, 0.03, 0.03), 0.8)
+    W_, D_, H_ = 0.2, 0.22, 0.34
+    # body: wider at the top, like the real thing
+    b_ = cyl('bin_body', tuple(Pb(0, 0, 0.03 + H_ / 2)), 0.135, H_, plastic, verts=4, r2=0.158, bevel=0.012, rot=E_(Matrix.Rotation(math.pi / 4, 3, 'Z')))
+    # front ribs and the rim under the lid
+    for zf in (0.35, 0.6):
+        b_ = box('bin_rib', Pb(0, -0.105 - zf * 0.012, 0.03 + H_ * zf), (0.17 + zf * 0.02, 0.008, 0.012), plastic, bevel=0.003); b_.rotation_euler = E_()
+    b_ = box('bin_rim', Pb(0, 0, 0.03 + H_ + 0.006), (W_ + 0.03, D_ + 0.03, 0.014), plastic, bevel=0.004); b_.rotation_euler = E_()
+    # lid hinged at the back, with a front lip; optionally propped open
+    hinge = Pb(0, D_ / 2 + 0.012, 0.03 + H_ + 0.016)
+    L = Matrix.Rotation(-lid_open, 3, 'X')
+    lid_c = hinge + R_ @ (L @ Vector((0, -(D_ + 0.035) / 2, 0.008)))
+    b_ = box('bin_lid', lid_c, (W_ + 0.04, D_ + 0.035, 0.014), plastic, bevel=0.005); b_.rotation_euler = E_(L)
+    lip = hinge + R_ @ (L @ Vector((0, -(D_ + 0.035), -0.006)))
+    b_ = box('bin_lip', lip, (W_ + 0.04, 0.008, 0.022), plastic, bevel=0.003); b_.rotation_euler = E_(L)
+    # handle bar along the back, the axle and two wheels at the back bottom
+    b_ = cyl('bin_handle', tuple(Pb(0, D_ / 2 + 0.03, 0.03 + H_ - 0.02)), 0.009, W_ + 0.02, dark, verts=12, rot=E_(Matrix.Rotation(math.pi / 2, 3, 'Y')))
+    for sg in (-1, 1):
+        b_ = box('bin_handle_arm', Pb(sg * (W_ / 2 + 0.005), D_ / 2 + 0.018, 0.03 + H_ - 0.02), (0.01, 0.03, 0.02), plastic, bevel=0.003); b_.rotation_euler = E_()
+        b_ = cyl('bin_wheel', tuple(Pb(sg * (W_ / 2 + 0.012), D_ / 2 - 0.01, 0.045)), 0.045, 0.026, dark, verts=20, bevel=0.006, rot=E_(Matrix.Rotation(math.pi / 2, 3, 'Y')))
+        b_ = cyl('bin_hub', tuple(Pb(sg * (W_ / 2 + 0.026), D_ / 2 - 0.01, 0.045)), 0.018, 0.004, plastic, verts=14, rot=E_(Matrix.Rotation(math.pi / 2, 3, 'Y')))
+    b_ = cyl('bin_axle', tuple(Pb(0, D_ / 2 - 0.01, 0.045)), 0.006, W_ + 0.05, dark, verts=8, rot=E_(Matrix.Rotation(math.pi / 2, 3, 'Y')))
+    # two little feet at the front
+    for sg in (-1, 1):
+        b_ = box('bin_foot', Pb(sg * 0.06, -D_ / 2 + 0.03, 0.015), (0.03, 0.03, 0.03), plastic, bevel=0.004); b_.rotation_euler = E_()
+    return Pb
+
+def rubbish_bag(at, r, yaw=0.0):
+    bagm = solid('bin_bag', (0.02, 0.022, 0.025), 0.28)
+    c = Vector(at)
+    sphere('bin_bag', tuple(c + Vector((0, 0, r * 0.8))), r, bagm, 16, (1.05, 0.95, 0.85))
+    sphere('bin_bag', tuple(c + Vector((r * 0.25, -r * 0.15, r * 0.45))), r * 0.7, bagm, 14, (1, 1, 0.8))
+    neck = c + Vector((0, 0, r * 1.62))
+    cyl('bin_bag_neck', tuple(neck), r * 0.16, r * 0.3, bagm, verts=10, r2=r * 0.08)
+    for sg in (-1, 1):   # the tied ears
+        e_ = sphere('bin_bag_ear', tuple(neck + Vector((sg * r * 0.18, 0, r * 0.2))), r * 0.12, bagm, 10, (1.6, 0.6, 0.9))
+        e_.rotation_euler = (0, sg * 0.6, yaw)
+
+def cardboard_box(at, size, yaw, open_flaps=False):
+    R_ = Matrix.Rotation(yaw, 3, 'Z'); Pb = lambda x, y, z: Vector(at) + R_ @ Vector((x, y, z))
+    E_ = lambda extra=Matrix.Identity(3): (R_ @ extra).to_euler()
+    card = varied('bin_card', (0.42, 0.3, 0.17), 0.05, 0.85)
+    tape = solid('bin_tape', (0.55, 0.45, 0.3), 0.35)
+    w, d, h = size
+    if not open_flaps:
+        b_ = box('bin_box', Pb(0, 0, h / 2), (w, d, h), card, bevel=0.004); b_.rotation_euler = E_()
+        b_ = box('bin_box_seam', Pb(0, 0, h + 0.0015), (w * 0.012 + 0.003, d + 0.002, 0.003), solid('bin_card_dk', (0.2, 0.13, 0.07), 0.9)); b_.rotation_euler = E_()
+        b_ = box('bin_tape', Pb(0, 0, h + 0.002), (0.035, d + 0.004, 0.002), tape); b_.rotation_euler = E_()
+        for sg in (-1, 1):
+            b_ = box('bin_tape', Pb(0, sg * (d / 2 + 0.001), h - 0.03), (0.035, 0.002, 0.06), tape); b_.rotation_euler = E_()
+    else:
+        t_ = 0.004   # an open box: four walls, a floor and four flaps folded out
+        for (cx, cy, sx, sy) in ((0, -d / 2, w, t_), (0, d / 2, w, t_), (-w / 2, 0, t_, d), (w / 2, 0, t_, d)):
+            b_ = box('bin_box', Pb(cx, cy, h / 2), (sx, sy, h), card); b_.rotation_euler = E_()
+        b_ = box('bin_box', Pb(0, 0, t_ / 2), (w, d, t_), card); b_.rotation_euler = E_()
+        for (cx, cy, ax_, ang, sx, sy) in ((0, -d / 2, 'X', 0.5, w, d / 2), (0, d / 2, 'X', -0.5, w, d / 2), (-w / 2, 0, 'Y', -0.55, w / 2, d), (w / 2, 0, 'Y', 0.55, w / 2, d)):
+            F = Matrix.Rotation(ang, 3, ax_)
+            off = F @ Vector((0, -sy / 2 if cy < 0 else (sy / 2 if cy > 0 else 0), 0)) if ax_ == 'X' else F @ Vector((-sx / 2 if cx < 0 else sx / 2, 0, 0))
+            b_ = box('bin_flap', Pb(cx, cy, h) + R_ @ off, (sx if ax_ == 'X' else sx, sy if ax_ == 'X' else sy, t_), card); b_.rotation_euler = E_(F)
+
+g0 = 0.26                  # the pavement under B
+# rubbish set out against B: boxes at the back on the ground, bags in front, nothing interpenetrating
+cardboard_box((1.36, 2.12, g0), (0.24, 0.16, 0.2), 0.05)                   # taped shut
+cardboard_box((1.36, 2.12, g0 + 0.2), (0.17, 0.12, 0.11), -0.12)           # a smaller one stacked on it
+cardboard_box((1.66, 2.13, g0), (0.2, 0.14, 0.15), -0.08, open_flaps=True)  # open, flaps out
+rubbish_bag((1.16, 1.98, g0), 0.085, -0.3)
+rubbish_bag((1.52, 1.93, g0), 0.1, 0.4)
+rubbish_bag((1.87, 2.02, g0), 0.09, 0.9)
+rubbish_bag((1.71, 1.92, g0), 0.065, -0.6)
 # an old town bike leaning on the bakery's canal side, baguettes in the basket
 _b = set(bpy.data.objects.keys()); EX.bicycle((-2.615, -1.0, 0.341), math.pi / 2, -0.12, iron); GROUPS_NEW = {'bike': set(bpy.data.objects.keys()) - _b}
 # washing strung low across from the bakery to the tall house
