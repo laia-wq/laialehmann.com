@@ -1524,8 +1524,8 @@ def etched_glass(name, col, pattern):
 
 def stained_glass(name, col):
     """A rose window: twelve wedges between the spokes and an inner ring, each
-    piece a muted, deep colour (ruby, amber, teal, moss) lit from the room
-    behind, with lead lines and the uneven brightness of old hand-made glass.
+    piece a deep jewel colour (cobalt, ruby, emerald, violet, teal; hardly any
+    amber, so it never reads as one of the yellow project windows) lit from behind, with lead lines and the uneven brightness of old hand-made glass.
     Kept darker than the plain windows so it adds colour without shouting."""
     if name in bpy.data.materials: return bpy.data.materials[name]
     m, n, l, b = node_mat(name)
@@ -1542,37 +1542,51 @@ def stained_glass(name, col):
     x = op('SUBTRACT', sep.outputs['X'], 0.5); y = op('SUBTRACT', sep.outputs['Y'], 0.5)
     ang = op('ARCTAN2', y, x)                                    # -pi..pi
     rad = op('MULTIPLY', op('SQRT', op('ADD', op('MULTIPLY', x, x), op('MULTIPLY', y, y))), 2.0)   # 0 centre, 1 rim
-    # small irregular pieces, each cut from one sheet of coloured glass
-    vo = n.new('ShaderNodeTexVoronoi'); vo.inputs['Scale'].default_value = 7
+    # a proper rose: a centre roundel, eight petals, sixteen outer lights;
+    # each light split into a few irregular pieces of hand-made glass
+    vo = n.new('ShaderNodeTexVoronoi'); vo.inputs['Scale'].default_value = 9
     l.new(tc.outputs['Generated'], vo.inputs['Vector'])
     vsep = n.new('ShaderNodeSeparateColor'); l.new(vo.outputs['Color'], vsep.inputs[0])
-    pick = vsep.outputs[0]
+    TAU = 6.283185
+    a01 = op('DIVIDE', op('ADD', ang, 3.141593), TAU)                  # 0..1 round the circle
+    inner = op('LESS_THAN', rad, 0.6); centre = op('LESS_THAN', rad, 0.22)
+    w8 = op('FLOOR', op('MULTIPLY', a01, 8.0)); w16 = op('FLOOR', op('MULTIPLY', op('FRACT', op('ADD', a01, 1 / 32)), 16.0))
+    band = op('ADD', op('MULTIPLY', centre, 0.0), op('ADD', op('MULTIPLY', op('SUBTRACT', inner, centre), 1.0), op('MULTIPLY', op('SUBTRACT', 1.0, inner), 2.0)))
+    idx = op('ADD', op('MULTIPLY', op('MULTIPLY', op('SUBTRACT', inner, centre), w8), 0.375),
+             op('MULTIPLY', op('MULTIPLY', op('SUBTRACT', 1.0, inner), w16), 0.3125))
+    pick = op('FRACT', op('ADD', op('ADD', idx, op('MULTIPLY', band, 0.29)), op('MULTIPLY', vsep.outputs[0], 0.1)))
     ramp = n.new('ShaderNodeValToRGB'); ramp.color_ramp.interpolation = 'CONSTANT'
-    # mostly honey and deep amber, so it sits with the warm windows; ruby, teal and moss as accents
-    allc = [(0.0, (0.6, 0.33, 0.07)), (0.3, (0.42, 0.16, 0.04)), (0.5, (0.34, 0.05, 0.04)), (0.64, (0.6, 0.33, 0.07)),
-            (0.78, (0.05, 0.18, 0.2)), (0.88, (0.18, 0.26, 0.06))]
+    # cobalt, ruby, emerald, violet, teal, with only a sliver of amber
+    allc = [(0.0, (0.03, 0.08, 0.38)), (0.17, (0.42, 0.03, 0.07)), (0.33, (0.03, 0.26, 0.11)), (0.48, (0.2, 0.05, 0.32)),
+            (0.62, (0.02, 0.07, 0.3)), (0.75, (0.03, 0.22, 0.26)), (0.86, (0.36, 0.04, 0.12)), (0.95, (0.5, 0.26, 0.04))]
     els = ramp.color_ramp.elements
     while len(els) < len(allc): els.new(0.5)
     for e, (pos, cc) in zip(els, allc): e.position = pos; e.color = (*cc, 1)
     l.new(pick, ramp.inputs['Fac'])
-    # lead: a ring between the bands and one round the rim
-    ve = n.new('ShaderNodeTexVoronoi'); ve.feature = 'DISTANCE_TO_EDGE'; ve.inputs['Scale'].default_value = 7
+    # lead: round the centre, between petals and outer lights, the rings, and the pieces
+    ve = n.new('ShaderNodeTexVoronoi'); ve.feature = 'DISTANCE_TO_EDGE'; ve.inputs['Scale'].default_value = 9
     l.new(tc.outputs['Generated'], ve.inputs['Vector'])
-    lead = op('MAXIMUM', op('LESS_THAN', ve.outputs['Distance'], 0.045),
-              op('MAXIMUM', op('LESS_THAN', op('ABSOLUTE', op('SUBTRACT', rad, 0.6)), 0.025), op('GREATER_THAN', rad, 0.95)))
+    def spokes(N, off):
+        f = op('FRACT', op('MULTIPLY', op('ADD', a01, off), N))
+        d = op('MULTIPLY', op('MINIMUM', f, op('SUBTRACT', 1.0, f)), op('DIVIDE', op('MULTIPLY', rad, TAU / 2), N))
+        return op('LESS_THAN', d, 0.012)
+    rings = op('MAXIMUM', op('LESS_THAN', op('ABSOLUTE', op('SUBTRACT', rad, 0.6)), 0.022),
+               op('MAXIMUM', op('LESS_THAN', op('ABSOLUTE', op('SUBTRACT', rad, 0.22)), 0.02), op('GREATER_THAN', rad, 0.95)))
+    sp = op('MAXIMUM', op('MULTIPLY', spokes(8, 0.0), op('SUBTRACT', inner, centre)), op('MULTIPLY', spokes(16, 1 / 32), op('SUBTRACT', 1.0, inner)))
+    lead = op('MAXIMUM', op('MAXIMUM', rings, sp), op('LESS_THAN', ve.outputs['Distance'], 0.03))
     # old glass: uneven thickness, so uneven brightness
     no = n.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value = 6; no.inputs['Detail'].default_value = 3
     l.new(tc.outputs['Generated'], no.inputs['Vector'])
     var = op('ADD', 0.55, op('MULTIPLY', no.outputs['Fac'], 0.6))
     k_ = op('MULTIPLY', var, op('SUBTRACT', 1.0, lead))
-    warm = n.new('ShaderNodeMix'); warm.data_type = 'RGBA'; warm.blend_type = 'MULTIPLY'; warm.inputs['Factor'].default_value = 0.35
+    warm = n.new('ShaderNodeMix'); warm.data_type = 'RGBA'; warm.blend_type = 'MULTIPLY'; warm.inputs['Factor'].default_value = 0.1
     l.new(ramp.outputs['Color'], warm.inputs['A']); warm.inputs['B'].default_value = (*col, 1)
     em = n.new('ShaderNodeMix'); em.data_type = 'RGBA'; em.blend_type = 'MULTIPLY'; em.inputs['Factor'].default_value = 1.0
     l.new(warm.outputs['Result'], em.inputs['A'])
     cmb = n.new('ShaderNodeCombineXYZ'); l.new(k_, cmb.inputs[0]); l.new(k_, cmb.inputs[1]); l.new(k_, cmb.inputs[2])
     l.new(cmb.outputs[0], em.inputs['B'])
     l.new(em.outputs['Result'], b.inputs['Emission Color'])
-    b.inputs['Emission Strength'].default_value = 1.0
+    b.inputs['Emission Strength'].default_value = 0.8
     l.new(ramp.outputs['Color'], b.inputs['Base Color']); b.inputs['Roughness'].default_value = 0.25
     return m
 
