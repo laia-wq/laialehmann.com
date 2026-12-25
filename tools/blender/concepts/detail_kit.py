@@ -392,7 +392,7 @@ def brick_arch(c, r, n, t, mats, mortar, seed=0, rings=2):
     return outer
 
 
-def dress_closeup(sc, kind, region, windows_u=(), shutter_paint=None, robot=False):
+def dress_closeup(sc, kind, region, windows_u=(), shutter_paint=None, robot=False, neighbour=False):
     """Swap in real textures (and rebuilt shutters) for one close-up.
     kind: 'community' (the bakery's brick, stone sills and lintels),
           'design' (the tall house: brick, arches of brick, shutters),
@@ -483,6 +483,13 @@ def dress_closeup(sc, kind, region, windows_u=(), shutter_paint=None, robot=Fals
         swap_material([o for o in objs if base(o) in ('sill', 'lintel', 'string', 'coping') and _inside(o, region)], stone)
         # in the close-up, the neighbours get the same frosted glass and painted frame as the WatIf window
         fg = bpy.data.materials.get('frosted_glow'); zf = bpy.data.materials.get('zoom_frame')
+        if neighbour:
+            # seen from another zoom: keep its own lit glass, paint its frames over timber in their own colour
+            fg = zf = None
+            for o in objs:
+                if base(o) in ('mull', 'frame', 'wc', 'wct') and _inside(o, region) and o.active_material:
+                    col = _base_colour(o.active_material, (0.8, 0.76, 0.68))
+                    swap_material([o], WCU.painted_wood('dk_frame_%.2f%.2f%.2f' % col, col))
         if fg:
             nb = [o for o in objs if base(o) == 'pane' and _inside(o, region)]
             swap_material(nb, fg); print('DRESS frosted neighbours', [o.name for o in nb])
@@ -542,9 +549,6 @@ def dress_closeup(sc, kind, region, windows_u=(), shutter_paint=None, robot=Fals
         clump = [o for o in sc.objects if base(o) == 'leaf' and not o.hide_render and 2.5 < o.location.x < 3.95 and -0.8 < o.location.y < 0.5 and o.location.z > 2.3]
         if clump:
             for o in clump: o.hide_render = True
-            import kit as K
-            K.R.seed(11)
-            K.hanging_ivy((3.16, 0.16, 2.6), (0, -1, 0), 0.08, 0.55, 5, 'ivy_d', (0.12, 0.24, 0.07))
             print('DRESS ivy rehung', len(clump))
     x0, x1, y0, y1, z0, z1 = region
     pipes = [o for o in objs if base(o) in ('drain', 'drain_head') and x0 - 0.3 < _bbox(o)[0].x < x1 + 0.3 and y0 - 0.3 < _bbox(o)[0].y < y1 + 0.3]
@@ -566,7 +570,7 @@ def dress_closeup(sc, kind, region, windows_u=(), shutter_paint=None, robot=Fals
             col = shutter_paint or _base_colour(o.active_material)
             paint = WCU.painted_wood('dk_shutter_%.2f%.2f%.2f' % col, col)
             W0 = (hi - lo)[ax]
-            narrow = {'watif': 0.05, 'design': 0.06}.get(kind, 0.0) if not robot else 0.05
+            narrow = {'watif': 0.05, 'design': 0.06, 'lilies': 0.1}.get(kind, 0.0) if not robot else 0.05
             # a down pipe running over the free edge: give it room
             for pp in pipes:
                 plo, phi = _bbox(pp)

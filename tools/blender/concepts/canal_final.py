@@ -899,21 +899,24 @@ def gondola(x, y, a, L=1.6):
     lantern(tuple(e), 0.55)
 
 def moor(post, boat_pt):
-    """A slack mooring line: a few turns round the post, then hanging in a curve
-    that dips towards the water before rising to the boat's cleat."""
+    """A mooring line: a few turns round the post, then one smooth, gently
+    sagging curve (never down to the water) to the boat's cleat."""
+    import boat_kit as BK
     rm = varied('rope', (0.6, 0.52, 0.38), 0.05, 0.9)
-    a = Vector(post) + Vector((0, 0, 0.18)); b = Vector(boat_pt)
     for k in range(3):   # turns round the post
         cyl('mooring_turn', tuple(Vector(post) + Vector((0, 0, 0.14 + k * 0.022))), 0.056, 0.012, rm, verts=12)
-    L = (b - a).length; n = 24
-    sag = min(0.55, 0.22 * L + 0.05)
+    pc = Vector(post); b = Vector(boat_pt)
+    d = Vector((b.x - pc.x, b.y - pc.y, 0)).normalized()
+    a = pc + d * 0.056 + Vector((0, 0, 0.17))          # leaves the post from its side, at the turns
+    L = (b - a).length
+    lowest = min(a.z, b.z) - 0.05                      # keep it well clear of the water
+    sag = max(0.0, min(0.1 * L, lowest))
     pts = []
-    for i in range(n + 1):
-        t = i / n
+    for i in range(13):
+        t = i / 12
         q = a.lerp(b, t); q.z -= sag * 4 * t * (1 - t)
-        q.z = max(q.z, 0.012)   # where it touches, it lies on the water
-        pts.append(q)
-    for p0, p1 in zip(pts, pts[1:]): limb(p0, p1, 0.0065, rm)
+        pts.append(tuple(q))
+    BK.rope_curve('mooring_rope', pts, 0.0065, rm)
 
 weathered = wood('weathered', (0.27, 0.23, 0.19), 7)
 weathered2 = wood('weathered2', (0.33, 0.27, 0.2), 7)

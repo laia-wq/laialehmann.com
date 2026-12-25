@@ -609,7 +609,10 @@ def zoom_generic(sc, street_cam, G, zid):
         DK.dress_closeup(sc, 'watif', (-1.05, 1.45, 1.9, 2.5, 1.3, 2.9), windows_u=(-0.56, 0.21, 0.99))
     if zid == 'lilies':
         import detail_kit as DK
+        DK.street_shutters_side_by_side(sc)   # the neighbours' overlapping shutter pairs, side by side as in the street
         DK.dress_closeup(sc, 'lilies', (2.9, 4.8, -0.7, 0.6, 0.55, 2.9), windows_u=(3.79, 4.26, 3.3, 4.2))
+        # the house to the left (the cat's window) dressed as it is in its own zoom, so the frame is consistent
+        DK.dress_closeup(sc, 'watif', (-1.05, 1.45, 1.9, 2.5, 0.35, 2.9), windows_u=(-0.56, 0.21, 0.99), neighbour=True)
     if spec.get('frost_dim'):
         frost = frost.copy(); frost.name = 'frosted_dim'
         frost.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.16, 0.12, 0.08, 1)
