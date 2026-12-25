@@ -616,6 +616,15 @@ def zoom_generic(sc, street_cam, G, zid):
     if spec.get('frost_dim'):
         frost = frost.copy(); frost.name = 'frosted_dim'
         frost.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.16, 0.12, 0.08, 1)
+    if zid == 'lilies':
+        # every lit window in frame gets the same frosted, textured glass as the Lilies windows
+        sw = []
+        for o in sc.objects:
+            if o.type != 'MESH' or o.hide_render or o.name.split('.')[0] != 'pane': continue
+            c_ = o.matrix_world.translation
+            if -1.05 < c_.x < 4.8 and -0.7 < c_.y < 2.5 and 0.35 < c_.z < 2.9:
+                o.data.materials.clear(); o.data.materials.append(frost); sw.append(o.name)
+        print('ZOOM neighbour glass matched', sw)
     panes = []
     rot_for = lambda n: (math.pi / 2, 0, math.atan2(n.y, n.x) + math.pi / 2)
     for k, (g, c, t, n, w, h) in enumerate(wins):
