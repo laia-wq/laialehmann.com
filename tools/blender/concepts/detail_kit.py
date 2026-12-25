@@ -128,7 +128,7 @@ def swap_material(objs, mat):
         o.data.materials.clear(); o.data.materials.append(mat)
 
 
-def louvred_shutter(o, colour, hinge_side, pbr_paint, iron):
+def louvred_shutter(o, colour, hinge_side, pbr_paint, iron, top_trim=0.0):
     """Replace a street shutter (a slab plus louvre bars) by joinery seen up
     close: two stiles and three rails framing angled slats in two panels,
     painted (chipped, over timber), with strap hinges and a holdback.
@@ -136,6 +136,7 @@ def louvred_shutter(o, colour, hinge_side, pbr_paint, iron):
     from kit import box
     cs = [o.matrix_world @ Vector(c) for c in o.bound_box]
     lo = Vector([min(c[i] for c in cs) for i in range(3)]); hi = Vector([max(c[i] for c in cs) for i in range(3)])
+    hi.z -= top_trim                          # stop short of whatever sits above (an arch's springer)
     ext = hi - lo; ctr = (lo + hi) / 2
     ax = 0 if ext.x > ext.y else 1           # the shutter's width runs along x or y
     t = Vector((1, 0, 0)) if ax == 0 else Vector((0, 1, 0))
@@ -161,10 +162,10 @@ def louvred_shutter(o, colour, hinge_side, pbr_paint, iron):
         while z < z1 - pitch * 0.3:
             bx('zs_slat', 0, z, inner + 0.001, pitch * 1.25, D_ * 0.18, rot=0.75)
             z += pitch; k += 1
-    # strap hinges on the hinge side, a holdback at the bottom
+    # short hinge plates on the hinge stile only, a holdback at the bottom
     hs = hinge_side
     for zf in (-0.33, 0.33):
-        bx('zs_hinge', hs * (W_ / 2 - W_ * 0.28), zf * H_, W_ * 0.56, H_ * 0.022, 0.004, mat=iron, off=D_ / 2 + 0.002)
+        bx('zs_hinge', hs * (W_ - st) / 2, zf * H_, st * 0.8, H_ * 0.03, 0.003, mat=iron, off=D_ / 2 + 0.0015)
         bx('zs_knuckle', hs * (W_ / 2 + 0.003), zf * H_, 0.008, H_ * 0.05, 0.008, mat=iron, off=0.0)
     bx('zs_dog', -hs * (W_ / 2 - st / 2), -H_ * 0.44, 0.006, H_ * 0.05, 0.006, mat=iron, off=D_ / 2 + 0.003)
     return out
@@ -324,6 +325,14 @@ def dress_closeup(sc, kind, region, windows_u=(), shutter_paint=None):
                 if not any(md.type == 'BEVEL' for md in o.modifiers):
                     md = o.modifiers.new('chip', 'BEVEL'); md.width = 0.004; md.segments = 2
         print('DRESS arches', len(arches))
+        # street cables (lantern strings) run across this wall at shutter
+        # height; up close they read as scratches. The drone's own wires are
+        # limbs too, but only a few centimetres long.
+        for o in objs:
+            if base(o) != 'limb' or not _inside(o, (x0, x1, y0, y1, z0 - 1.4, z1)): continue
+            lo, hi = _bbox(o)
+            if (hi - lo).length > 0.1:
+                o.hide_render = True; print('DRESS hid', o.name)
         # the bakery's chimney stands between the camera and this wall: in
         # the fly-in it slides across the frame edge, so leave it out here
         for o in sc.objects:
@@ -351,7 +360,7 @@ def dress_closeup(sc, kind, region, windows_u=(), shutter_paint=None):
             hinge = 1 if wu > along else -1
             col = shutter_paint or _base_colour(o.active_material)
             paint = WCU.painted_wood('dk_shutter_%.2f%.2f%.2f' % col, col)
-            louvred_shutter(o, col, hinge, paint, iron)
+            louvred_shutter(o, col, hinge, paint, iron, top_trim=0.045 if kind == 'design' else 0.0)
             o.hide_render = True
             for lv in louvres:
                 llo, lhi = _bbox(lv); lc = (llo + lhi) / 2

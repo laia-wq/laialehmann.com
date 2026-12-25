@@ -364,7 +364,7 @@ def design_windows(sc, street_cam, G):
         if o.type == 'MESH' and not o.hide_render and o.name.split('.')[0] == 'shutter':
             lo, hi = _bb(o)
             if lo.z > z0 - 0.3 and hi.z < z0 + h + 0.3 and hi.y < yf + 0.01 and DP.WIN_U[0] - 0.6 < lo.x < DP.WIN_U[2] + 0.6:
-                box('dw_shutter_back', ((lo.x + hi.x) / 2, hi.y + 0.002, (lo.z + hi.z) / 2), (hi.x - lo.x - 0.01, 0.004, hi.z - lo.z - 0.01), shut, bevel=0)
+                box('dw_shutter_back', ((lo.x + hi.x) / 2, hi.y + 0.002, (lo.z + hi.z - 0.045) / 2), (hi.x - lo.x - 0.01, 0.004, hi.z - lo.z - 0.055), shut, bevel=0)
     import detail_kit as DK
     DK.dress_closeup(sc, 'design', (-4.75, -2.2, 0.9, 1.6, z0 - 0.4, z0 + h + 0.5), windows_u=DP.WIN_U)
     panes = []
