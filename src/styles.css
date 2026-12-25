@@ -818,7 +818,7 @@ html[data-mode='scene'] .panel { z-index: 8; }
 .p-gallery--two { grid-template-columns: 1fr 1fr; }
 .p-gallery--two .p-media:first-child { grid-column: auto; }
 .p-gallery .p-zoom img, .p-gallery .p-zoom video { aspect-ratio: 4 / 3; object-fit: cover; }
-.p-gallery .p-media:first-child .p-zoom img, .p-gallery .p-media:first-child .p-zoom video { aspect-ratio: auto; max-height: 460px; }
+.p-gallery .p-media:first-child .p-zoom img, .p-gallery .p-media:first-child .p-zoom video { aspect-ratio: auto; max-height: 460px; object-fit: cover; }
 .p-gallery--two .p-media:first-child .p-zoom img, .p-gallery--two .p-media:first-child .p-zoom video { aspect-ratio: 4 / 3; }
 
 
