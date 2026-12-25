@@ -43,7 +43,7 @@ export const rooms: Room[] = [
   },
   {
     id: 'greenhouse',
-    name: 'Lilies & Rain, Lilies & Fire',
+    name: 'Lilies',
     building: 'corner',
     projects: ['lily-and-rain', 'lily-and-fire'],
     variants: { 'lily-and-rain': 'room', 'lily-and-fire': 'room-fire' },

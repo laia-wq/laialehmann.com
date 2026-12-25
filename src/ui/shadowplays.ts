@@ -1007,57 +1007,32 @@ export const servePlay: Play = (svg, PW) => {
  *  by line (the lines show on the board as she writes them), then looks up
  *  and nods. One quiet loop, nothing sudden. */
 export const votePlay: Play = (svg, PW) => {
-  const { room: room0, svg: svg_, sx } = stage(svg, PW);
+  const { room: room0 } = stage(svg, PW);
   // drawn larger than the other plays, so the two of them read through the glass
   const T = 'translate(150 396) scale(1.24) translate(-150 -396)';
   const room = el('g', { transform: T }, room0);
-  // the table, seen a little from above so its top (and what lies on it) shows
-  el('path', { d: 'M 92 297 L 218 297 L 208 279 L 102 279 Z', stroke: 'none' }, room);
-  el('rect', { x: 92, y: 297, width: 126, height: 6, rx: 1.5, stroke: 'none' }, room);
-  el('path', { d: 'M 155 303 L 155 388 M 130 396 L 180 396', fill: 'none', 'stroke-width': 7 }, room);
+  // a flat table top on one leg
+  el('rect', { x: 96, y: 288, width: 124, height: 8, rx: 2, stroke: 'none' }, room);
+  el('path', { d: 'M 158 296 L 158 388 M 134 396 L 182 396', fill: 'none', 'stroke-width': 7 }, room);
   // the student's mug
-  el('path', { d: 'M 112 285 L 112 268 L 125 268 L 125 285 Z M 125 272 q 7 0 7 6 q 0 6 -7 6', 'stroke-width': 2.5 }, room);
+  el('path', { d: 'M 112 288 L 112 271 L 125 271 L 125 288 Z M 125 275 q 7 0 7 6 q 0 6 -7 6', 'stroke-width': 2.5 }, room);
   // chairs behind each of them
   el('path', { d: 'M 24 300 L 78 300 M 30 300 L 30 396 M 72 300 L 72 396 M 26 300 L 20 214', fill: 'none', 'stroke-width': 6 }, room);
   el('path', { d: 'M 210 300 L 264 300 M 216 300 L 216 396 M 258 300 L 258 396 M 262 300 L 268 214', fill: 'none', 'stroke-width': 6 }, room);
   const student = person(room, { hair: 'curly', build: 1.05 });
   const member = person(room, { hair: 'bun', height: 1.0 });
-  // the clipboard lies flat on the table in front of the member: a board, a sheet on it,
-  // the metal clip at its far edge. Drawn crisp (outside the blur) so it reads as one.
-  const fid = 'cb' + Math.random().toString(36).slice(2, 8);
-  const ff = el('filter', { id: fid, x: '-10%', y: '-10%', width: '120%', height: '120%' }, el('defs', {}, svg_));
-  el('feGaussianBlur', { stdDeviation: 0.55 }, ff);
-  const crisp = el('g', { transform: `scale(${sx} 1)`, filter: `url(#${fid})` }, svg_);
-  const cr = el('g', { transform: T }, crisp);
-  const FL: [number, number] = [164, 296.5], FR: [number, number] = [216, 296.5], BL: [number, number] = [169, 280], BR: [number, number] = [211, 280];
-  const at = (u: number, v: number): [number, number] => {      // u across, v from the near edge (0) to the clip (1)
-    const l: [number, number] = [lerp(FL[0], BL[0], v), lerp(FL[1], BL[1], v)], r: [number, number] = [lerp(FR[0], BR[0], v), lerp(FR[1], BR[1], v)];
-    return [lerp(l[0], r[0], u), lerp(l[1], r[1], u)];
-  };
-  const poly = (pts: [number, number][]) => `M ${pts.map((q) => q.join(' ')).join(' L ')} Z`;
-  el('path', { d: poly([FL, FR, BR, BL]), fill: '#1c0d06', opacity: 0.88 }, cr);                                       // the board
-  el('path', { d: poly([at(0.08, 0.06), at(0.92, 0.06), at(0.92, 0.86), at(0.08, 0.86)]), fill: '#3a2414', opacity: 0.9 }, cr);   // the sheet
-  el('path', { d: poly([at(0.36, 0.86), at(0.64, 0.86), at(0.62, 1.04), at(0.38, 1.04)]), fill: '#0f0703' }, cr);          // the clip
-  el('path', { d: `M ${at(0.42, 1.04).join(' ')} q ${4} -5 ${8} 0`, fill: 'none', stroke: '#0f0703', 'stroke-width': 1.6 }, cr);
+  // the clipboard lies flat on the table in front of her, seen side-on: a thin slab
+  // with the clip standing up at its far end, in the same ink as everything else
+  const CB0 = 166, CB1 = 210, CBY = 288;
+  el('rect', { x: CB0, y: CBY - 4, width: CB1 - CB0, height: 4, stroke: 'none' }, room);
+  el('path', { d: `M ${CB0 + 1} ${CBY - 3} L ${CB0 + 1} ${CBY - 9} L ${CB0 + 10} ${CBY - 9} L ${CB0 + 11} ${CBY - 4} Z`, stroke: 'none' }, room);
+  const at = (u: number, _v: number): [number, number] => [lerp(CB0 + 14, CB1 - 4, u), CBY - 4];
   const LINES = 4;
-  const VS = [0.74, 0.56, 0.38, 0.2];
-  const rows = Array.from({ length: LINES }, () => el('path', { fill: 'none', 'stroke-width': 1.3, stroke: '#e8cfa4', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, cr));
-  const pen = el('path', { fill: 'none', 'stroke-width': 2.4, stroke: '#1c0d06', 'stroke-linecap': 'round' }, cr);
+  const pen = el('path', { fill: 'none', 'stroke-width': 2.4 }, room);
   const SX = 54, MX = 232, LOOP = 12;
   const wave = (t: number, period: number) => 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / period);
   const WRITE = 7.6, PER = WRITE / LINES;          // she writes four lines, then looks up and nods
   const len = (k: number) => 0.6 + 0.3 * ((k * 37) % 10) / 10;
-  // hand-writing: a run of small loops along the line, up to u
-  const script = (k: number, u1: number) => {
-    const v = VS[k], n = Math.max(1, Math.floor(u1 * 34));
-    let d = '';
-    for (let i = 0; i <= n; i++) {
-      const u = 0.12 + (u1 - 0.12) * (i / n);
-      const [x, y] = at(Math.max(0.12, u), v + 0.05 * Math.sin(i * 2.3 + k) * ((i % 5 === 4) ? 0.2 : 1));
-      d += (i ? ' L ' : 'M ') + x.toFixed(2) + ' ' + y.toFixed(2);
-    }
-    return d;
-  };
   return (time: number) => {
     const t = time % LOOP;
     // ---- the student talks: one hand lifts a little and settles, twice a loop
@@ -1071,22 +1046,15 @@ export const votePlay: Play = (svg, PW) => {
     const line = Math.min(LINES - 1, Math.floor(t / PER));
     const prog = t < WRITE ? (t - line * PER) / PER : 1;
     const u1 = 0.12 + Math.min(1, prog / 0.85) * (len(line) - 0.12);
-    const tip0 = at(u1, VS[line] + 0.06 * Math.sin(time * 19));
-    const rest = at(0.62, 0.22);
+    const lift = Math.max(0, Math.sin(time * 4.3)) ** 6 * 3;
+    const tip0: [number, number] = [at(u1, 0)[0] + 1.6 * Math.cos(time * 17), at(u1, 0)[1] - 0.9 * (1 + Math.sin(time * 17)) - lift];
+    const rest = at(0.45, 0);
     const tip: [number, number] = t < WRITE ? tip0 : [lerp(tip0[0], rest[0], up), lerp(tip0[1], rest[1], up)];
     // the pen: tip on the paper, end up and back toward her
-    const end: [number, number] = [tip[0] + lerp(9, 14, up), tip[1] + lerp(-12, -1.2, up)];   // laid down flat when she looks up
+    const end: [number, number] = [tip[0] + lerp(9, 14, up), tip[1] + lerp(-12, -0.01, up)];   // laid down flat when she looks up
     set(pen, `M ${tip[0].toFixed(2)} ${tip[1].toFixed(2)} L ${end[0].toFixed(2)} ${end[1].toFixed(2)}`);
     member({ x: MX, face: -1, walk: 0, ph: 0, sit: true, hipY: 300, lean: lerp(16, 4, up), look: lerp(-0.5, 0.02, up) + nod,
-      hand: [at(0.97, 0.35)[0], at(0.97, 0.35)[1] - 1], hand2: [tip[0] + 4, tip[1] - 6] });
-    // the lines written so far; they fade as she turns the page at the end of the loop
-    const keep = 1 - seg(t, LOOP - 0.6, LOOP - 0.1);
-    rows.forEach((r, k) => {
-      const uk = k < line || t >= WRITE ? len(k) : k === line ? u1 : 0;
-      if (uk <= 0.13) { r.setAttribute('d', ''); return; }
-      r.setAttribute('d', script(k, uk));
-      r.setAttribute('opacity', String(0.9 * keep));
-    });
+      hand: [CB1 - 2, CBY - 4], hand2: [tip[0] + 4, tip[1] - 6] });
   };
 };
 

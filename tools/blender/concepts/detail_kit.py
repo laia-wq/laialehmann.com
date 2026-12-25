@@ -128,6 +128,9 @@ def swap_material(objs, mat):
         o.data.materials.clear(); o.data.materials.append(mat)
 
 
+STREET_SIMPLE = False   # set by dress_street: one calmer level of shutter detail for the whole street view
+
+
 def louvred_shutter(o, colour, hinge_side, pbr_paint, iron, top_trim=0.0, narrow=0.0):
     """Replace a street shutter (a slab plus louvre bars) by joinery seen up
     close: two stiles and three rails framing angled slats in two panels,
@@ -155,6 +158,18 @@ def louvred_shutter(o, colour, hinge_side, pbr_paint, iron, top_trim=0.0, narrow
         b_ = box(name, front + t * along + Vector((0, 0, z)) + nrm * off, size, mat, bevel=min(0.0025, d * 0.25))
         if rot: b_.rotation_euler = (rot, 0, 0) if ax == 0 else (0, rot, 0)
         out.append(b_); return b_
+    if STREET_SIMPLE:
+        # the street's level of detail: a frame, a few broad slats, a backing board; no ironmongery
+        st = W_ * 0.14; rail = H_ * 0.06
+        for sg in (-1, 1): bx('zs_stile', sg * (W_ - st) / 2, 0, st, H_, D_)
+        for zf in (-0.5, 0.5): bx('zs_rail', 0, zf * (H_ - rail), W_ - 2 * st + 0.002, rail, D_ * 0.92)
+        pitch = max(0.05, H_ * 0.085); inner = W_ - 2 * st
+        z = -H_ / 2 + rail + pitch * 0.6
+        while z < H_ / 2 - rail - pitch * 0.3:
+            bx('zs_slat', 0, z, inner + 0.001, pitch * 0.9, D_ * 0.25, rot=0.6)
+            z += pitch
+        bx('zs_back', 0, 0, W_ - st, H_ - rail, max(0.002, D_ * 0.15), off=-D_ * 0.38)
+        return out
     for sg in (-1, 1):
         bx('zs_stile', sg * (W_ - st) / 2, 0, st, H_, D_)
     for zf in (-0.5, 0.0, 0.5):
@@ -661,7 +676,12 @@ def street_shutters_side_by_side(sc):
 
 def dress_street(sc):
     """Carry the close-ups' fixes back into the street picture. Returns patch boxes."""
+    global STREET_SIMPLE
+    STREET_SIMPLE = True
     boxes = street_shutters_side_by_side(sc)
+    bpy.context.view_layer.update()
+    panes = [_bbox(o) for o in sc.objects if o.type == 'MESH' and not o.hide_render and o.name.split('.')[0] in ('pane', 'sash_frost0', 'sash_frost1', 'sash_frost2')
+             and (lambda b: (b[1] - b[0]).z > 0.25)(_bbox(o))]
     # the Lilies building: the same dressing as its close-up (bay brick, joinery,
     # plaster, lead roof, no pendant balls, ivy hanging down, sill string course)
     import window_closeup as WCU
@@ -679,6 +699,32 @@ def dress_street(sc):
         if o.type == 'MESH' and o.name.split('.')[0] == 'B':
             a, b = _bbox(o); lo = Vector([min(lo[j], a[j]) for j in range(3)]); hi = Vector([max(hi[j], b[j]) for j in range(3)])
     boxes.append((lo.x - 0.05, hi.x + 0.05, lo.y - 0.05, hi.y + 0.3, max(0.0, lo.z - 0.05), hi.z + 0.4))
+    # every other shutter on the street: the same calm joinery, so none stand apart
+    paint_for = {}
+    n_ = 0
+    for o in [q for q in sc.objects if q.type == 'MESH' and not q.hide_render and q.name.split('.')[0] == 'shutter']:
+        lo_, hi_ = _bbox(o); c = (lo_ + hi_) / 2
+        ax = 0 if (hi_ - lo_).x > (hi_ - lo_).y else 1
+        # hinge toward the nearest window pane on the same wall
+        best = None
+        for pn in panes:
+            plo, phi = pn
+            if abs(((plo + phi) / 2).z - c.z) > 0.6: continue
+            if ax == 0 and abs(plo.y - lo_.y) > 0.25: continue
+            if ax == 1 and abs(plo.x - lo_.x) > 0.25: continue
+            pu = ((plo + phi) / 2)[ax]
+            if best is None or abs(pu - c[ax]) < abs(best - c[ax]): best = pu
+        hinge = 1 if (best if best is not None else c[ax] + 1) > c[ax] else -1
+        col = _base_colour(o.active_material)
+        paint = paint_for.setdefault(col, WCU.painted_wood('dk_shutter_%.2f%.2f%.2f' % col, col))
+        louvred_shutter(o, col, hinge, paint, None)
+        o.hide_render = True
+        for lv in [q for q in sc.objects if q.name.split('.')[0] == 'louvre' and not q.hide_render]:
+            llo, lhi = _bbox(lv); lc = (llo + lhi) / 2
+            if lo_.x - 0.01 < lc.x < hi_.x + 0.01 and lo_.y - 0.01 < lc.y < hi_.y + 0.01 and lo_.z - 0.01 < lc.z < hi_.z + 0.01:
+                lv.hide_render = True
+        n_ += 1
+    print('STREET shutters rebuilt', n_)
     # the bread board on the fire window's sill (its close-up has a bare sill)
     for o in sc.objects:
         if o.name.split('.')[0] in ('board', 'loaf', 'cheese') and not o.hide_render:
@@ -686,3 +732,90 @@ def dress_street(sc):
             if 4.0 < c.x < 4.55 and 0.05 < c.y < 0.45 and 1.55 < c.z < 1.8:
                 o.hide_render = True; print('STREET hid', o.name)
     return boxes
+
+
+def _ivy_leaf_mesh():
+    """A proper ivy leaf: five pointed lobes, cupped a little, a short stalk at the base."""
+    if 'dk_ivy_leaf' in bpy.data.meshes: return bpy.data.meshes['dk_ivy_leaf']
+    me = bpy.data.meshes.new('dk_ivy_leaf'); bm = bmesh.new()
+    # outline (x across, y along the leaf, base at 0): lobes at the sides, the tip at the top
+    out = [(0.0, 0.0), (0.006, -0.002), (0.012, 0.002), (0.019, 0.004), (0.015, 0.009), (0.017, 0.016), (0.011, 0.017),
+           (0.009, 0.024), (0.004, 0.023), (0.0, 0.032)]
+    pts = out + [(-x, y) for (x, y) in reversed(out[1:-1])]
+    c = bm.verts.new((0, 0.012, 0.0015))
+    ring = [bm.verts.new((x, y, 0.0035 * (x / 0.019) ** 2)) for (x, y) in pts]
+    for a, b in zip(ring, ring[1:] + ring[:1]): bm.faces.new((c, a, b))
+    bm.to_mesh(me); bm.free()
+    for f in me.polygons: f.use_smooth = True
+    from kit import varied
+    m = varied('dk_ivy_leaf', (0.07, 0.16, 0.045), 0.3, 0.42, bump=0.15, bump_scale=900)
+    b_ = m.node_tree.nodes['Principled BSDF']
+    b_.inputs['Subsurface Weight'].default_value = 0.0
+    me.materials.append(m)
+    return me
+
+
+def ivy_planter(sc):
+    """The tall house's ivy under the drone's window: it hung from nothing. Now it grows
+    out of a small iron hayrack planter fixed under the sill, on stems, with real leaves."""
+    from kit import box, cyl, solid, varied, link
+    from canal_extras import limb
+    rnd = random.Random(11)
+    for o in sc.objects:
+        if o.name.split('.')[0] == 'leaf' and not o.hide_render:
+            c = o.matrix_world.translation
+            if -4.5 < c.x < -3.95 and 1.0 < c.y < 1.26 and 3.45 < c.z < 3.96: o.hide_render = True
+    iron = solid('dk_planter_iron', (0.03, 0.03, 0.032), 0.5, metal=0.7)
+    coir = varied('dk_coir', (0.2, 0.12, 0.06), 0.2, 0.95, bump=0.8, bump_scale=600)
+    soil = varied('dk_soil', (0.05, 0.035, 0.025), 0.2, 0.95, bump=0.5, bump_scale=400)
+    X0, X1, YW, YF, ZT, ZB = -4.34, -4.10, 1.248, 1.185, 3.912, 3.85
+    xm = (X0 + X1) / 2
+    # a coir liner (a sloped trough) and soil, then the iron cage over it
+    import bmesh as _bm
+    me = bpy.data.meshes.new('dk_planter_liner'); bm = _bm.new()
+    prof = [(YW, ZT), (YF + 0.004, ZT), (YF + 0.014, ZB + 0.012), (YW - 0.02, ZB), (YW, ZB + 0.004)]
+    L = [bm.verts.new((X0 + 0.006, y, z)) for (y, z) in prof]; R_ = [bm.verts.new((X1 - 0.006, y, z)) for (y, z) in prof]
+    for i in range(len(prof) - 1): bm.faces.new((L[i], L[i + 1], R_[i + 1], R_[i]))
+    bm.faces.new(L[::-1]); bm.faces.new(R_)
+    bm.to_mesh(me); bm.free(); me.materials.append(coir); link(bpy.data.objects.new('dk_planter_liner', me))
+    box('dk_planter_soil', Vector((xm, (YW + YF) / 2 + 0.004, ZT - 0.006)), (X1 - X0 - 0.016, YW - YF - 0.012, 0.006), soil, bevel=0.002)
+    limb(Vector((X0, YF, ZT)), Vector((X1, YF, ZT)), 0.0022, iron)                    # the top rim
+    limb(Vector((X0, YW - 0.02, ZB)), Vector((X1, YW - 0.02, ZB)), 0.0018, iron)       # the bottom rail
+    for k in range(10):                                                                  # the bars, front and round
+        x = X0 + (X1 - X0) * k / 9
+        limb(Vector((x, YF, ZT)), Vector((x, YF + 0.012, ZB + 0.018)), 0.0014, iron)
+        limb(Vector((x, YF + 0.012, ZB + 0.018)), Vector((x, YW - 0.02, ZB)), 0.0014, iron)
+    for x in (X0, X1):                                                                   # brackets screwed to the brick
+        limb(Vector((x, YF, ZT)), Vector((x, YW, ZT)), 0.002, iron)
+        limb(Vector((x, YW - 0.02, ZB)), Vector((x, YW, ZB + 0.01)), 0.002, iron)
+        cyl('dk_planter_screw', Vector((x, YW - 0.001, ZT - 0.01)), 0.003, 0.003, iron, verts=8, rot=(math.pi / 2, 0, 0))
+    # ivy: strands out over the front rim, draping over the string course below and hanging down
+    stem = solid('dk_ivy_stem', (0.08, 0.07, 0.04), 0.7)
+    leaf = _ivy_leaf_mesh()
+    for s in range(9):
+        x = X0 + 0.012 + (X1 - X0 - 0.024) * (s + rnd.uniform(-0.3, 0.3)) / 8
+        Ls = rnd.uniform(0.16, 0.42)
+        pts = []
+        n = int(Ls / 0.012) + 2
+        for j in range(n):
+            t = j / (n - 1)
+            z = ZT + 0.004 - t * Ls
+            # out over the rim, then hanging; kept in front of the string course (front ~ y 1.205)
+            y = YF - 0.004 - 0.02 * math.sin(min(1, t * 3) * math.pi / 2) - (0.012 if z < 3.79 else 0)
+            pts.append(Vector((x + 0.012 * math.sin(t * 5 + s) + rnd.uniform(-0.002, 0.002), y, z)))
+        for a, b in zip(pts, pts[1:]): limb(a, b, 0.0012, stem)
+        for j, p in enumerate(pts[1:], 1):
+            if rnd.random() < 0.85:
+                side = 1 if j % 2 else -1
+                sc_ = rnd.uniform(0.8, 1.25) * (1 - 0.35 * j / len(pts))
+                o = link(bpy.data.objects.new('dk_ivy_leaf', leaf))
+                M = (Matrix.Rotation(math.pi + side * rnd.uniform(0.6, 1.3), 3, 'Y') @ Matrix.Rotation(math.pi / 2 + rnd.uniform(-0.35, 0.25), 3, 'X')
+                     @ Matrix.Rotation(rnd.uniform(-0.3, 0.3), 3, 'Y'))
+                o.matrix_world = Matrix.Translation(p + Vector((side * 0.003, -0.002, 0))) @ M.to_4x4() @ Matrix.Scale(sc_, 4)
+        # a few leaves sitting up out of the soil
+    for k in range(7):
+        x = X0 + 0.02 + (X1 - X0 - 0.04) * k / 6
+        o = link(bpy.data.objects.new('dk_ivy_leaf', leaf))
+        M = Matrix.Rotation(rnd.uniform(-0.6, 0.6), 3, 'Y') @ Matrix.Rotation(math.pi / 2 - rnd.uniform(0.4, 0.9), 3, 'X')
+        o.matrix_world = Matrix.Translation(Vector((x, (YW + YF) / 2 + rnd.uniform(-0.01, 0.01), ZT - 0.004))) @ M.to_4x4() @ Matrix.Scale(rnd.uniform(0.8, 1.1), 4)
+    print('DRESS ivy planter')

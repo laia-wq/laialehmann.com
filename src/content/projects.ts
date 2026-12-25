@@ -294,7 +294,7 @@ export const projects: Project[] = [
   },
   {
     id: 'watif',
-    title: 'Waterloo API + WatIf',
+    title: 'Waterloo API & WatIf',
     status: 'in-progress',
     summary: 'An API for Waterloo deadlines and requirements, and an app built on it.',
     body: [

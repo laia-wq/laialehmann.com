@@ -5,7 +5,7 @@ import './styles.css';
 import { person, projects } from './content/projects';
 import { Panel, projectBody } from './ui/panel';
 import { Pages } from './ui/pages';
-import { drawSignature, rewriteSignature } from './ui/signature';
+import { drawSignature } from './ui/signature';
 import { RoomView } from './ui/room';
 import { WindowView, zoomAt, loadZoomIndex, quadsFor, type WindowSpec } from './ui/windowview';
 
@@ -47,8 +47,8 @@ function boot2D() {
 /** Rooms in the canal scene and the projects each one holds (rooms open later). */
 const ROOMS: { room: string; where: string; ids: string[] }[] = [
   { room: 'Squirrels & Seeds', where: 'the corner shop', ids: ['squirrels-and-seeds'] },
-  { room: 'Lilies & Rain, Lilies & Fire', where: 'the greenhouse, the blue-shuttered house', ids: ['lily-and-rain', 'lily-and-fire'] },
-  { room: 'Waterloo API & WatIf', where: 'upstairs, the corner shop', ids: ['watif'] },
+  { room: 'Lilies', where: 'the greenhouse, the blue-shuttered house', ids: ['lily-and-rain', 'lily-and-fire'] },
+  { room: 'Waterloo', where: 'upstairs, the corner shop', ids: ['watif'] },
   { room: 'Pipe-exploring robots', where: 'the blue house', ids: ['pipe-swarm'] },
   { room: 'The workshop', where: 'the tall brick house', ids: ['brita-robot'] },
   { room: 'Design teams', where: 'the tall brick house', ids: ['wrl', 'warg', 'medtechresolve'] },
@@ -100,7 +100,7 @@ async function bootScene() {
   app.innerHTML = `
     <header class="canal-top">
       <div class="sig-block">
-        <a class="sig" href="./" aria-label="${escHtml(person.name)}"><svg class="sig-canvas" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"></svg></a>
+        <div class="sig" role="img" aria-label="${escHtml(person.name)}"><svg class="sig-canvas" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"></svg></div>
         <p class="sig-sub">${escHtml(person.tagLeft)} · university of waterloo</p>
       </div>
       <nav class="top-links" aria-label="Contact">${links}</nav>
@@ -137,8 +137,6 @@ async function bootScene() {
   const sigWidth = () => Math.min(320, Math.max(190, innerWidth * 0.2));
   drawSignature(sigCanvas, { color: '#efe3cf', animate: firstVisit && !matchMedia('(prefers-reduced-motion: reduce)').matches, width: sigWidth() });
   addEventListener('resize', () => drawSignature(sigCanvas, { color: '#efe3cf', animate: false, width: sigWidth() }));
-  // hovering the name writes it out again
-  (sigCanvas.closest('.sig') as HTMLElement | null)?.addEventListener('pointerenter', () => rewriteSignature(sigCanvas, { color: '#efe3cf', width: sigWidth() }));
   const { CanalScene } = await import('./canal/scene');
   stage.addEventListener('pointermove', (e) => { label.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 12}px)`; });
   // windows you can look into: found by where the pointer is on the street image

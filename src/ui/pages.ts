@@ -110,9 +110,8 @@ export class Pages {
     this.body.innerHTML = `
       <div class="page-wrap">
         <header class="page-head">
-          <p class="page-eyebrow">${esc(person.name)} · ${projects.length} projects</p>
+          <p class="page-eyebrow">${projects.length} projects</p>
           <h2 class="page-title" tabindex="-1" data-focus>Projects</h2>
-          <p class="page-lede">Software, applied ML, hardware and community work. Each one has a lit window on the street; here they are side by side. Open any of them for the full write-up.</p>
         </header>
         ${groups.filter((g) => g.ps.length).map((g) => `
           <section class="pgroup">

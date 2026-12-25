@@ -2355,6 +2355,7 @@ if os.environ.get('GLASS_NEAR'):
             mat = o.active_material.name if o.active_material else '-'
             print('GN', o.name, mat, tuple(round(v, 3) for v in lo), tuple(round(v, 3) for v in hi))
     sys.exit(0)
+DK.ivy_planter(sc)
 if not os.environ.get('CLOSEUP') and not os.environ.get('BOAT_CLOSEUP'):
     _db = DK.dress_street(sc)
     if os.environ.get('DRESS_BOXES'):

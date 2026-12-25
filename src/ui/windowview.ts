@@ -427,8 +427,8 @@ export const WINDOWS: WindowSpec[] = [
     ] },
   { id: 'swarm', building: 'blue', label: 'Pipe-exploring robots', panes: [{ project: 'pipe-swarm', label: 'Pipe-exploring robots', play: swarmPlay }] },
   { id: 'robot', building: 'tall', label: 'Sink-finding robot', panes: [{ project: 'brita-robot', label: 'Sink-finding robot', play: robotPlay }] },
-  { id: 'watif', building: 'shop', label: 'Waterloo API + WatIf', panes: [{ project: 'watif', label: 'Waterloo API + WatIf', play: calendarPlay }] },
-  { id: 'lilies', building: 'corner', label: 'Lilies & Rain, Lilies & Fire', scene: 'lilies',
+  { id: 'watif', building: 'shop', label: 'Waterloo', panes: [{ project: 'watif', label: 'Waterloo API & WatIf', play: calendarPlay }] },
+  { id: 'lilies', building: 'corner', label: 'Lilies', scene: 'lilies',
     panes: [
       { project: 'lily-and-rain', label: 'Lilies & Rain', play: rainPlay },
       { project: 'lily-and-rain', label: 'Lilies & Rain', play: rainPlay },
