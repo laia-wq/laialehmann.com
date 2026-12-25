@@ -408,7 +408,7 @@ def dress_closeup(sc, kind, region, windows_u=(), shutter_paint=None, robot=Fals
     base = lambda o: o.name.split('.')[0]
     x0, x1, y0, y1, z0, z1 = region
     if kind == 'community':
-        swap_material([o for o in objs if base(o) == 'D'], BK.pbr('dk_brick_bakery', 'worn_brick_wall', 1.1, tint=(1.5, 0.92, 0.58), world=True))
+        swap_material([o for o in objs if base(o) == 'D'], BK.pbr('dk_brick_bakery', 'red_brick', 1.0, tint=(1.3, 1.16, 1.02), world=True))
         _flat([o for o in objs if base(o) == 'D'])
         swap_material([o for o in objs if base(o) in ('sill', 'lintel', 'string', 'coping') and _inside(o, region)], stone)
         # the graffiti tag half hidden behind the sill (a text curve, not a mesh)
