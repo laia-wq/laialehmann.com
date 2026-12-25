@@ -25,7 +25,6 @@ ZOOMS = {
                   'teams': ['forest-loss', 'physics-engine', 'signwise']},
     'robot':     {'glass': [(-3.45, 1.33, 3.16)], 'sill_out': 0.055, 'prop_scale': 1.3, 'arch': True, 'clip_keep': 0.172, 'clear_front': 0.15, 'W0': 1.55, 'W1': 1.2, 'elev': 0.1, 'lens': 20, 'arc': 0.6, 'teams': ['brita-robot']},   # the bakery stands close in front: a wide lens from the gap
     'watif':     {'glass': [(0.21, 2.33, 2.08)], 'prop_scale': 1.35, 'W0': 1.55, 'W1': 1.25, 'elev': 0.12, 'teams': ['watif']},
-    'saas':      {'glass': [(0.21, 2.33, 3.28)], 'W0': 1.55, 'W1': 1.25, 'elev': 0.12, 'teams': ['saas']},
     # the red bay's front and side glass (rain) and the casement to its right (fire)
     'lilies':    {'glass': [(3.49, -0.14, 1.97), (3.79, 0.01, 1.97), (4.26, 0.28, 1.95)], 'frame': False, 'frost_out': 0.002, 'keep_mull': [False, False, True],
                   'W0': 2.3, 'W1': 1.95, 'elev': 0.16, 'side': 0.45,
@@ -110,11 +109,23 @@ def _clear_glass(name, ior=1.5, tint=(0.96, 0.98, 1.0), alpha=0.12):
     return m
 
 
+def _edge_glass(name, tint, a_centre, a_edge, ior=1.5):
+    """Glass seen as glass: nearly clear where you look straight through it,
+    denser toward the silhouette (as real walls are, seen edge-on)."""
+    m = _clear_glass(name, ior, tint, a_centre)
+    nt = m.node_tree; b = nt.nodes['Principled BSDF']
+    lw = nt.nodes.new('ShaderNodeLayerWeight'); lw.inputs['Blend'].default_value = 0.35
+    mr = nt.nodes.new('ShaderNodeMapRange')
+    mr.inputs['To Min'].default_value = a_centre; mr.inputs['To Max'].default_value = a_edge
+    nt.links.new(lw.outputs['Facing'], mr.inputs['Value']); nt.links.new(mr.outputs['Result'], b.inputs['Alpha'])
+    return m
+
+
 def glass_of_water(p):
     """A heavy tumbler, three-quarters full: thick base, real wall thickness,
     water with a meniscus, so it refracts the window behind it like the real thing."""
-    g = _clear_glass('zp_glass2', 1.5, (0.92, 0.96, 0.98), 0.14)
-    water = _clear_glass('zp_water2', 1.333, (0.5, 0.72, 0.92), 0.2)
+    g = _edge_glass('zp_glass2', (0.8, 0.9, 0.88), 0.08, 0.75)
+    water = _edge_glass('zp_water2', (0.32, 0.52, 0.62), 0.16, 0.6, 1.333)
     R0, R1, H = 0.024, 0.028, 0.095     # base and rim radius, height
     wall = 0.0022
     prof = [(0.0, 0.0), (R0 - 0.002, 0.0), (R0, 0.002), (R0 + (R1 - R0) * 0.5, H * 0.5), (R1, H), (R1 - wall, H),
@@ -124,8 +135,17 @@ def glass_of_water(p):
     rt = R0 - wall + (R1 - R0) * (lvl - 0.012) / (H - 0.012) - 0.0003
     wprof = [(0.0, 0.0121), (R0 - wall - 0.0003, 0.0121), (rt, lvl - 0.0015), (rt - 0.0006, lvl), (rt * 0.7, lvl - 0.0004), (0.0, lvl - 0.0005)]
     lathe('zp_water', wprof, water, p)
-    # a cork coaster under it, so it stands out from the stone
-    cyl('zp_coaster', p + Vector((0, 0, -0.0015)), 0.04, 0.003, varied('zp_cork', (0.55, 0.38, 0.22), 0.1, 0.9, bump=0.6, bump_scale=300), verts=40)
+    # a visible rim: a thin, less transparent lip, and the water's surface as a brighter line
+    rim = _clear_glass('zp_glass_rim', 1.5, (0.85, 0.92, 0.9), 0.6)
+    t_ = bpy.data.objects.new('zp_glass_lip', bpy.data.meshes.new('zp_glass_lip'))
+    import bmesh as _bm
+    bm_ = _bm.new(); _bm.ops.create_circle(bm_, cap_ends=False, segments=48, radius=R1 - wall / 2)
+    bm_.to_mesh(t_.data); bm_.free(); link(t_); t_.location = p + Vector((0, 0, H))
+    sk = t_.modifiers.new('sk', 'SKIN')
+    for v in t_.data.skin_vertices[0].data: v.radius = (0.0014, 0.0014)
+    t_.data.materials.append(rim); t_.modifiers.new('sub', 'SUBSURF').levels = 1
+    surf = _clear_glass('zp_water_top', 1.333, (0.55, 0.75, 0.88), 0.5)
+    cyl('zp_water_top', p + Vector((0, 0, lvl - 0.0004)), rt - 0.0002, 0.0008, surf, verts=48)
     # a small light on it so the glass catches a highlight
     L = bpy.data.lights.new('zp_glint', 'POINT'); L.energy = 0.25; L.color = (1.0, 0.9, 0.75); L.shadow_soft_size = 0.01
     link(bpy.data.objects.new('zp_glint', L)).location = p + Vector((0.06, -0.12, 0.16))

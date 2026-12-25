@@ -582,3 +582,74 @@ def dress_closeup(sc, kind, region, windows_u=(), shutter_paint=None, robot=Fals
             _box('dk_pipe_clip', (c.x, c.y + r + 0.012, z), (0.012, 0.026, 0.012), iron, bevel=0.002)
             z += 0.45
     print('DRESSED', kind)
+
+
+def _remap_axis(o, ax, lo_v, hi_v, nl, nh):
+    """Squeeze an object's vertices along world axis ax from [lo_v, hi_v] to [nl, nh]."""
+    if o.data.users > 1: o.data = o.data.copy()
+    M = o.matrix_world; Mi = M.inverted()
+    k = (nh - nl) / max(1e-6, hi_v - lo_v)
+    for v in o.data.vertices:
+        w = M @ v.co
+        w[ax] = nl + (w[ax] - lo_v) * k
+        v.co = Mi @ w
+    o.data.update()
+
+
+def street_shutters_side_by_side(sc):
+    """Neighbouring windows' shutters overlap where they meet (black seams in the
+    street): squeeze each overlapping pair, louvres and all, so they stand side by
+    side with a thin gap, as the close-ups now show them. Returns the boxes touched."""
+    bpy.context.view_layer.update()
+    shs = [(o, *_bbox(o)) for o in sc.objects if o.type == 'MESH' and not o.hide_render and o.name.split('.')[0] == 'shutter']
+    lvs = [o for o in sc.objects if o.type == 'MESH' and not o.hide_render and o.name.split('.')[0] == 'louvre']
+    lvc = {o.name: sum(_bbox(o), Vector()) / 2 for o in lvs}
+    cen = [(o, (lo + hi) / 2) for o, lo, hi in shs]
+    owner = {}
+    for lv in lvs:
+        m = lvc[lv.name]
+        o_, c_ = min(cen, key=lambda e: (Vector((e[1].x - m.x, e[1].y - m.y, 0)).length, abs(e[1].z - m.z)))
+        if Vector((c_.x - m.x, c_.y - m.y, 0)).length < 0.3: owner.setdefault(o_.name, []).append(lv)
+    boxes, done = [], set()
+    for i, (a_, alo, ahi) in enumerate(shs):
+        for b_, blo, bhi in shs[i + 1:]:
+            if a_.name in done or b_.name in done: continue
+            ox = min(ahi.x, bhi.x) - max(alo.x, blo.x); oy = min(ahi.y, bhi.y) - max(alo.y, blo.y)
+            oz = min(ahi.z, bhi.z) - max(alo.z, blo.z)
+            if not (oz > 0.1 and ((ox > 0.02 and oy > -0.01) or (oy > 0.02 and ox > -0.01))): continue
+            ax = 0 if ox > 0.02 else 1
+            mid = (max(alo[ax], blo[ax]) + min(ahi[ax], bhi[ax])) / 2
+            if alo[ax] + ahi[ax] < blo[ax] + bhi[ax]: (f, flo, fhi), (s_, slo, shi) = (a_, alo, ahi), (b_, blo, bhi)
+            else: (f, flo, fhi), (s_, slo, shi) = (b_, blo, bhi), (a_, alo, ahi)
+            if mid - 0.008 - flo[ax] < 0.08 or shi[ax] - (mid + 0.008) < 0.08: continue
+            for o_, lo_, hi_, nl, nh in ((f, flo, fhi, flo[ax], mid - 0.008), (s_, slo, shi, mid + 0.008, shi[ax])):
+                for q in [o_] + owner.get(o_.name, []):
+                    _remap_axis(q, ax, lo_[ax], hi_[ax], nl, nh)
+            done.update((a_.name, b_.name))
+            lo = Vector([min(alo[j], blo[j]) - 0.06 for j in range(3)]); hi = Vector([max(ahi[j], bhi[j]) + 0.06 for j in range(3)])
+            boxes.append((lo.x, hi.x, lo.y, hi.y, lo.z, hi.z))
+            print('STREET shutters side by side', f.name, s_.name)
+    bpy.context.view_layer.update()
+    return boxes
+
+
+def dress_street(sc):
+    """Carry the close-ups' fixes back into the street picture. Returns patch boxes."""
+    boxes = street_shutters_side_by_side(sc)
+    # the Lilies building: the same dressing as its close-up (bay brick, joinery,
+    # plaster, lead roof, no pendant balls, ivy hanging down, sill string course)
+    import window_closeup as WCU
+    bpy.context.view_layer.update()
+    dress_closeup(sc, 'lilies', (2.9, 4.8, -0.7, 0.6, 0.55, 2.9), windows_u=(3.79, 4.26, 3.3, 4.2))
+    cs = [o for o in sc.objects if o.type == 'MESH' and o.name.split('.')[0] == 'C']
+    lo = Vector((2.9, -0.7, 0.4)); hi = Vector((4.8, 0.6, 3.1))
+    for o in cs:
+        a, b = _bbox(o); lo = Vector([min(lo[j], a[j]) for j in range(3)]); hi = Vector([max(hi[j], b[j]) for j in range(3)])
+    boxes.append((lo.x - 0.05, hi.x + 0.05, lo.y - 0.05, hi.y + 0.05, max(0.0, lo.z - 0.05), hi.z + 0.4))
+    # the bread board on the fire window's sill (its close-up has a bare sill)
+    for o in sc.objects:
+        if o.name.split('.')[0] in ('board', 'loaf', 'cheese') and not o.hide_render:
+            c = sum(_bbox(o), Vector()) / 2
+            if 4.0 < c.x < 4.55 and 0.05 < c.y < 0.45 and 1.55 < c.z < 1.8:
+                o.hide_render = True; print('STREET hid', o.name)
+    return boxes

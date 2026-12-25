@@ -2355,6 +2355,23 @@ if os.environ.get('GLASS_NEAR'):
             mat = o.active_material.name if o.active_material else '-'
             print('GN', o.name, mat, tuple(round(v, 3) for v in lo), tuple(round(v, 3) for v in hi))
     sys.exit(0)
+if not os.environ.get('CLOSEUP') and not os.environ.get('BOAT_CLOSEUP'):
+    _db = DK.dress_street(sc)
+    if os.environ.get('DRESS_BOXES'):
+        import json as _json
+        _json.dump(_db, open(os.environ['DRESS_BOXES'], 'w'))
+        print('DRESS_BOXES', len(_db)); sys.exit(0)
+if os.environ.get('STREET_PROBE_BOX'):
+    bpy.context.view_layer.update()
+    _bx = list(map(float, os.environ['STREET_PROBE_BOX'].split(',')))
+    for ob in sc.objects:
+        if ob.hide_render or ob.type not in ('MESH', 'CURVE', 'EMPTY', 'META'): continue
+        try: lo_, hi_ = ZP._bb(ob)
+        except Exception: continue
+        c_ = (lo_ + hi_) / 2
+        if _bx[0] < c_.x < _bx[1] and _bx[2] < c_.y < _bx[3] and _bx[4] < c_.z < _bx[5]:
+            print('SPBOX', ob.name, tuple(round(v, 2) for v in c_), tuple(round(v, 2) for v in (hi_ - lo_)))
+    sys.exit(0)
 if os.environ.get('CLOSEUP') == 'shop':
     WCU.shop_window(sc, cam, globals())
 if os.environ.get('CLOSEUP') == 'design':
