@@ -50,15 +50,21 @@ def bicycle(origin, yaw, lean, iron, frame_col=(0.18, 0.3, 0.32), basket=True):
         for sg in (-1, 1):          # hub flanges, axle nuts
             cyl('bike_flange', P(cx, sg * 0.012, wr), 0.022, 0.003, chrome, verts=16, rot=rot)
             cyl('bike_nut', P(cx, sg * 0.03, wr), 0.007, 0.008, chrome, verts=6, rot=rot)
-        for k in range(48):         # tread blocks on the tyre
-            a = k / 48 * 2 * math.pi
-            box('bike_tread', P(cx + math.cos(a) * (wr + 0.001), 0, wr + math.sin(a) * (wr + 0.001)), (0.008, 0.018, 0.004), rubber, bevel=0,
-                rot=(R @ Matrix.Rotation(-a + math.pi / 2, 3, 'Y')).to_euler())
         limb(P(cx + math.cos(4.4) * (wr - 0.02), 0, wr + math.sin(4.4) * (wr - 0.02)), P(cx + math.cos(4.4) * (wr - 0.05), 0, wr + math.sin(4.4) * (wr - 0.05)), 0.003, chrome)  # valve
-        for k in range(9):          # mudguard over the top of each wheel
-            a0, a1 = math.radians(20 + k * 15), math.radians(35 + k * 15)
-            limb(P(cx + math.cos(a0) * (wr + 0.018), 0, wr + math.sin(a0) * (wr + 0.018)),
-                 P(cx + math.cos(a1) * (wr + 0.018), 0, wr + math.sin(a1) * (wr + 0.018)), 0.012, fm)
+        # mudguard: one smooth curved sheet over the wheel, rolled at the edges
+        vs, fs, N, prof = [], [], 48, [(-0.024, -0.006), (-0.02, 0.0), (0.0, 0.004), (0.02, 0.0), (0.024, -0.006)]
+        for i in range(N + 1):
+            a = math.radians(15 + i * 150 / N); rr = wr + 0.02
+            for (yy, dr) in prof:
+                vs.append(P(cx + math.cos(a) * (rr + dr), yy, wr + math.sin(a) * (rr + dr)))
+        m = len(prof)
+        for i in range(N):
+            for j in range(m - 1):
+                fs.append((i * m + j, i * m + j + 1, (i + 1) * m + j + 1, (i + 1) * m + j))
+        me = bpy.data.meshes.new('bike_mudguard'); me.from_pydata([tuple(v) for v in vs], [], fs); me.update()
+        for poly in me.polygons: poly.use_smooth = True
+        og = bpy.data.objects.new('bike_mudguard', me); og.data.materials.append(fm); link(og)
+        sol = og.modifiers.new('sol', 'SOLIDIFY'); sol.thickness = 0.002
     bb = P(-0.02, 0, 0.11)                       # bottom bracket
     seat = P(-0.12, 0, 0.42); head = P(0.2, 0, 0.42); head_lo = P(0.215, 0, 0.33)
     rear, front = P(-wb, 0, wr), P(wb, 0, wr)
@@ -89,7 +95,6 @@ def bicycle(origin, yaw, lean, iron, frame_col=(0.18, 0.3, 0.32), basket=True):
     for k in range(4):
         x_ = -wb - 0.04 + k * (wb - 0.08 + 0.04) / 3
         limb(P(x_, -0.045, 0.34), P(x_, 0.045, 0.34), 0.004, chrome)
-    box('bike_reflector', P(-wb - 0.06, 0, 0.32), (0.008, 0.04, 0.02), solid('reflector', (0.6, 0.04, 0.03), 0.2, emit=(0.4, 0.02, 0.01), strength=0.6), bevel=0.002)
     for cx, top in ((wb, P(wb, 0, wr * 2 + 0.03)), (-wb, P(-wb + 0.02, 0, wr * 2 + 0.03))):
         for sg in (-1, 1):
             limb(top + R @ Vector((0, sg * 0.03, 0)), top + R @ Vector((0, sg * 0.03, -0.035)), 0.003, chrome)
