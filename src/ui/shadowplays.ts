@@ -781,7 +781,7 @@ export const calendarPlay: Play = (svg, PW) => {
   el('circle', { cx: 200, cy: DESK - 4, r: 3, stroke: 'none' }, room);
   el('path', { d: `M 198 ${DESK - 5} L 211 ${DESK - 48} Q 212 ${DESK - 51} 215 ${DESK - 50} L 216 ${DESK - 49} L 203 ${DESK - 4} Z`, stroke: 'none' }, room);
   el('path', { d: `M 152 ${DESK - 6} L 152 ${DESK - 2} L 162 ${DESK - 2}`, fill: 'none', stroke: '#f4e1c0', 'stroke-width': 0.8, opacity: 0.5 }, room);
-  const who = person(room, { hair: 'pony', build: 0.92 });
+  const who = person(room, { hair: 'short', build: 1.05 });
   const XS = [150, 192, 234, 276], Y = 120;
   el('path', { d: `M ${XS[0]} ${Y} L ${XS[3]} ${Y}`, fill: 'none', 'stroke-width': 3 }, room);
   const fills: Element[] = [], ticks: Element[] = [];
@@ -810,12 +810,20 @@ export const calendarPlay: Play = (svg, PW) => {
     const lean = 10 - done * 12;
     const pose = who({ x: 100, face: 1, walk: 0, ph: 0, sit: true, hipY: 300, lean, look: -0.18 + done * 0.42,
       hand: [166 + typing - done * 18, DESK - 7 + done * 4], hand2: [158 - typing - done * 16, DESK - 6 + done * 6] });
-    // the cap: appears over year 4, lifts, arcs across and settles on her head
-    const headX = 100 + 4 + lean * 1.4 - 3, headTop = pose.shY - 30 - 27;
+    // the cap: appears over year 4, lifts, arcs across and settles square on
+    // his head, tipping with it (the head turns about its neck pivot)
+    const look = -0.18 + done * 0.42, ang = -look;          // radians, as person() turns the head
+    const hx = 100 + 4 + lean * 1.4, hy = pose.shY - 30;
+    const px = hx, py = hy + 22, tx = hx - 1, ty = hy - 23;  // pivot, crown
+    const crownX = px + (tx - px) * Math.cos(ang) - (ty - py) * Math.sin(ang);
+    const crownY = py + (tx - px) * Math.sin(ang) + (ty - py) * Math.cos(ang);
+    const sit = 9;                                           // the band slips this far over the crown
+    const ex = crownX + Math.sin(ang) * sit, ey = crownY - Math.cos(ang) * sit;
     const show = seg(t, 7.0, 7.3), fly = seg(t, 7.6, 8.6);
-    const x0 = XS[3], y0 = Y - 26;
-    const cx = x0 + (headX - x0) * fly, cy = y0 + (headTop - y0) * fly - Math.sin(fly * Math.PI) * 46;
-    cap.setAttribute('transform', `translate(${cx} ${cy}) rotate(${(1 - fly) * 0 + Math.sin(fly * Math.PI) * -25 + fly * -8})`);
+    const x0 = XS[3], y0 = Y - 30;
+    const cx = x0 + (ex - x0) * fly, cy = y0 + (ey - y0) * fly - Math.sin(fly * Math.PI) * 46;
+    const rot = (Math.sin(fly * Math.PI) * -25) + (ang * 180 / Math.PI) * fly;
+    cap.setAttribute('transform', `translate(${cx} ${cy}) rotate(${rot}) scale(1.55)`);
     cap.setAttribute('opacity', String(show * (1 - out)));
   };
 };
