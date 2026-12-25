@@ -271,24 +271,62 @@ export const projects: Project[] = [
     id: 'lily-and-rain',
     title: "Lilies & Rain",
     status: "in-progress",
-    summary: "A planned tool that helps small towns find and apply for funding.",
-    body: [
-      "Small towns, townships and First Nations often miss funding they qualify for. A village of 500 has one clerk, no grant writer and no time to read a 40-page program guide. I've talked with people who work in local government to test this.",
-      "In my design, a clerk types what the town needs, like a failing culvert. The tool shows a short list of programs that fit, marks ones with a match the town can't cover, and drafts an application from the town's own budget and minutes. A person reviews every draft. The home screen is a lily bulb in cross-section. The roots are documents on file, and the flower is the application.",
-      "The hard part is that the research proves the problem, not the fix. One First Nations study blames forms and process, not software. So I'm testing by hand with a few towns before I build. Today it is a design and a plan.",
+    summary: "A grant eligibility checker for small Ontario towns and other small organizations.",
+    lead: "Lilies & Rain tells a small town which grants it actually qualifies for, and shows the exact line of each program's rules behind the answer. I started it after Squirrels & Seeds, because I wanted to look for a real gap instead of a convenient one. Small towns often have one or two staff handling everything, with no time to read every funding program. People now ask a chatbot, get told they qualify, and find out later that the written rules say otherwise.",
+    body: [],
+    sections: [
+      {
+        heading: "What I heard first",
+        text: ["Before writing code I talked with four people who help small municipalities find and win funding, and emailed a dozen towns and regional contacts. Two things came up more than once:"],
+        kind: "steps",
+        list: [
+          "Small towns often do apply, then lose to bigger places because the application is thin. One town had no letters of support and no partners.",
+          "Chatbots can match a town to a program it isn't eligible for, and keeping a list of programs current is the hard part, because programs change with every government and every April 1.",
+        ],
+        after: ["One small town also told me it already finds and wins its grants, so this isn't a problem for every town."],
+      },
+      {
+        heading: "What it does",
+        kind: "features",
+        list: [
+          "It asks 15 questions, like population, county and what the project is. Any question can be skipped, and a skipped answer shows as “unclear” instead of a guess.",
+          "It checks the answers against 20 Ontario programs and sorts them into likely fit, possible fit and not a fit, each with the quoted rule and a link to the program page.",
+          "It says whether a program is open or closed. Three of the 20 have no application at all, because the money goes to towns by formula, and the tool says so instead of telling a town to apply.",
+        ],
+      },
+      {
+        heading: "How it's built",
+        text: ["It's Python using only the standard library, with a small web form on top. The main choices:"],
+        kind: "steps",
+        list: [
+          "Each program is a JSON file with the saved text of its official page, and a validator fails if any quoted rule isn't word for word in that page, so the tool can't cite a rule that isn't there.",
+          "Rules that code can check, like a population cutoff or a list of eligible counties, are 55 tests attached to a quoted rule, so most answers never touch a model.",
+          "A model reads the rules code can't check, like “must have private sector support”, against a short project description. It can only make a result more cautious, and every answer must quote words from the rule or the description, or it's thrown out.",
+          "The model connects through any OpenAI-compatible endpoint, so it can run on my own machine instead of a paid service.",
+          "My first test caught a real error: the tool called a city of 250,000 a likely fit for a general grant, because that page gives no cutoff. I added a review flag so formula programs never return a plain “likely fit”.",
+        ],
+      },
+      {
+        heading: "Where it stands",
+        callout: true,
+        text: ["I've been working on this since mid-November. The first weeks went to research and interviews, and the code came in late December. It's an early prototype that runs end to end. It passes 38 checks across 10 made-up applicants, but I wrote the expected answers myself, so that's a smoke test, not proof. I haven't run the model step against a real model, and no town has used the tool yet. Next I want to show it to people who apply for grants and see where it's wrong."],
+      },
     ],
-    stack: ["HTML", "CSS", "SVG"],
+    stack: ["Python", "JSON", "HTML"],
     object: "raindrop",
   },
   {
     id: 'lily-and-fire',
     title: "Lilies & Fire",
     status: "in-progress",
-    summary: "A planned tool that gets small towns ready for disaster funding before a disaster.",
-    body: [
-      "When a flood or wildfire hits a small town, the same clerk who runs everything faces tight deadlines and a pile of recovery paperwork. Larger places have staff for this, and small ones don't. I've talked with people who work in local government about this.",
-      "In my design, the work happens before the disaster. A town keeps its asset list, maps, insurance and budget in one place. After a disaster, the tool turns that file into the damage records recovery programs ask for, so a clerk starts from a full folder, not a blank page. I borrowed the idea from the fire lily, whose bulb is stored underground and blooms days after a fire.",
-      "The open question is that nobody wants to prepare for a disaster that hasn't happened. A tool that matters once a decade is hard to keep current, so I'm working out how to make the preparation useful on ordinary days. Today it is an idea and a design direction, nothing built.",
+    summary: "A tool to help small towns get ready for disaster funding before a disaster.",
+    body: [],
+    sections: [
+      {
+        heading: "Where it stands",
+        callout: true,
+        text: ["It's still too early to write about this one. I'm researching and talking to people first, and I'll add the full story once there's something real to show."],
+      },
     ],
     object: "flame",
   },
@@ -462,7 +500,14 @@ export const projects: Project[] = [
     title: 'WARG',
     status: 'team',
     summary: 'Autonomous drone vision and geolocation.',
-    body: ['Working on vision and geolocation for autonomous drones. WARG is a 2× AEAC national champion.'],
+    body: [],
+    sections: [
+      {
+        heading: "Where it stands",
+        callout: true,
+        text: ["I've just started on WARG's vision and geolocation work, so there isn't much to share yet. I'll write it up once I've built something worth showing."],
+      },
+    ],
     object: 'drone',
   },
   {
