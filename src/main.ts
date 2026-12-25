@@ -48,7 +48,7 @@ function boot2D() {
 const ROOMS: { room: string; where: string; ids: string[] }[] = [
   { room: 'Squirrels & Seeds', where: 'the corner shop', ids: ['squirrels-and-seeds'] },
   { room: 'Lilies', where: 'the greenhouse, the blue-shuttered house', ids: ['lily-and-rain', 'lily-and-fire'] },
-  { room: 'Waterloo', where: 'upstairs, the corner shop', ids: ['watif'] },
+  { room: 'API & WatIf', where: 'upstairs, the corner shop', ids: ['watif'] },
   { room: 'Pipe-exploring robots', where: 'the blue house', ids: ['pipe-swarm'] },
   { room: 'The workshop', where: 'the tall brick house', ids: ['brita-robot'] },
   { room: 'Design teams', where: 'the tall brick house', ids: ['wrl', 'warg', 'medtechresolve'] },
@@ -65,11 +65,11 @@ function updatedLabel() {
 
 const ICONS = {
   // a lit arched window: what the projects are
-  projects: '<svg viewBox="0 0 32 32" aria-hidden="true"><defs><radialGradient id="ic-glass" cx="50%" cy="62%" r="62%"><stop offset="0" stop-color="#ffe0a3"/><stop offset="0.6" stop-color="#ffb35c"/><stop offset="1" stop-color="#c8692e"/></radialGradient></defs><circle cx="16" cy="17" r="13" fill="#ffb35c" opacity="0.12"/><path d="M8.5 27V13.5a7.5 7.5 0 0 1 15 0V27z" fill="url(#ic-glass)"/><path d="M12.2 7.6c-1.6 2.3-2.2 6-1.4 9.6 1.3-2.6 1.2-6.2 1.4-9.6z" fill="#8a3b2a" opacity="0.75"/><path d="M8.5 27V13.5a7.5 7.5 0 0 1 15 0V27zM16 6v21M8.5 18h15" fill="none" stroke="#e7cc9c" stroke-width="1.4" stroke-linejoin="round"/><rect x="6.5" y="26.6" width="19" height="2.4" rx="1" fill="#e7cc9c"/></svg>',
+  projects: '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 27V14a7 7 0 0 1 14 0v13z" fill="#ffc77a" opacity="0.9"/><path d="M9 27V14a7 7 0 0 1 14 0v13zM16 7v20M9 17h14" fill="none" stroke="#e7cc9c" stroke-width="1.6" stroke-linejoin="round"/></svg>',
   // an old cameo portrait in an oval frame: who I am
-  profile: '<svg viewBox="0 0 32 32" aria-hidden="true"><defs><clipPath id="ic-oval"><ellipse cx="16" cy="17" rx="8.2" ry="10.2"/></clipPath></defs><ellipse cx="16" cy="17" rx="8.2" ry="10.2" fill="#3a2a1f"/><g clip-path="url(#ic-oval)" fill="#f2dcb5"><circle cx="16" cy="14.6" r="3.7"/><path d="M8.6 28c.6-4.8 3.6-7.6 7.4-7.6s6.8 2.8 7.4 7.6z"/></g><ellipse cx="16" cy="17" rx="9.2" ry="11.2" fill="none" stroke="#e7cc9c" stroke-width="1.5"/><path d="M13.6 4.6c.6-1.6 4.2-1.6 4.8 0" fill="none" stroke="#e7cc9c" stroke-width="1.3" stroke-linecap="round"/><circle cx="16" cy="5.6" r="1" fill="#e7cc9c"/></svg>',
+  profile: '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="12" r="5" fill="none" stroke="#e7cc9c" stroke-width="1.7"/><path d="M7 27c1-5.2 4.6-8 9-8s8 2.8 9 8" fill="none" stroke="#e7cc9c" stroke-width="1.7" stroke-linecap="round"/></svg>',
   // a street lantern, glowing or dark
-  lights: '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="14.5" r="10" fill="var(--halo, #ffd08a)" opacity="0.16"/><path d="M11.6 10.4h8.8l-1.3 9h-6.2z" fill="var(--bulb, #ffd08a)"/><path d="M11.6 10.4h8.8l-1.3 9h-6.2zM16 10.4v9" fill="none" stroke="#d9b98a" stroke-width="1.2" stroke-linejoin="round"/><path d="M10.4 10.6h11.2L18.8 6.4h-5.6z" fill="#d9b98a"/><circle cx="16" cy="4.9" r="1.2" fill="#d9b98a"/><rect x="12.4" y="19.2" width="7.2" height="2" rx="0.8" fill="#d9b98a"/><rect x="15.1" y="21" width="1.8" height="6.4" fill="#a8916f"/><rect x="12.6" y="27.2" width="6.8" height="1.8" rx="0.8" fill="#a8916f"/></svg>',
+  lights: '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="13.5" r="10" fill="var(--halo, #ffd08a)" opacity="0.14"/><path d="M16 5.5a7.5 7.5 0 0 0-4.4 13.6c.8.6 1.2 1.4 1.2 2.4v.5h6.4v-.5c0-1 .4-1.8 1.2-2.4A7.5 7.5 0 0 0 16 5.5z" fill="var(--bulb, #ffd08a)" stroke="#e7cc9c" stroke-width="1.4" stroke-linejoin="round"/><path d="M13 25h6M14 28h4" stroke="#e7cc9c" stroke-width="1.6" stroke-linecap="round"/></svg>',
 };
 
 async function copyText(t: string) {
