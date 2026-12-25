@@ -481,18 +481,44 @@ export const projects: Project[] = [
   },
   {
     id: 'wrl',
-    title: "Firmware for a VR Headset's Motion Sensor",
+    title: "Standalone VR Headset: IMU Bring-up on the RB5",
     status: "team",
-    summary: "Connecting a motion sensor to a VR headset's Linux board.",
-    body: [
-      "I did firmware for a standalone VR headset at Waterloo Reality Labs, a student team. It is for the people who wear it and the teammates building its head tracking. It has to know the moment your head turns. A small motion sensor measures that, but on our Qualcomm RB5 board it had to be wired up, and Linux had to be told it existed.",
-      "I worked with a teammate to finish every step on the task list for the sensor. I wired it to the board, then described it in the device tree, the file Linux reads at boot to learn what hardware is attached. If the pins in the file differ from the wires, the sensor stays silent. The sensor now answers its ID check.",
-      "The hard part was that we had no written device-tree guide, and it was not settled which board pins the sensor could use.",
+    summary: "Hardware description and data path for a motion sensor in a student-built VR headset.",
+    lead: "Standalone is a team project to build a VR headset that runs on its own, without a PC attached. It runs Linux on a Qualcomm RB5 board and needs a motion sensor (an ST LSM6DSV16X IMU) so the headset can tell how your head moves. I'm on the firmware side. My part is teaching the board that the sensor exists and working out how applications will read its data. I took it on because how a Linux board discovers its hardware was a black box to me, and I wanted to open it.",
+    body: [],
+    sections: [
+      {
+        heading: "What I'm responsible for",
+        text: ["The IMU work is split across the team. Wiring and the kernel driver belong to teammates. I own two pieces:"],
+        kind: "features",
+        list: [
+          "The device tree configuration, which is the file that tells Linux which chip sits on which pins and how to talk to it.",
+          "The userspace data path, meaning how applications get samples and timestamps once the driver exists.",
+        ],
+      },
+      {
+        heading: "How it's built",
+        kind: "steps",
+        list: [
+          "The sensor sits on the board's SPI bus 17 (serial engine at address 0x88c000, GPIO 52 to 55), so my overlay switches that bus on, sets chip select to GPIO 55, and declares the IMU as a device on it.",
+          "I wrote it as a device tree overlay, a small separate file merged in at boot, instead of editing the board's main tree. The base tree stays untouched and my change is easy to remove.",
+          "SPI runs at 1 MHz for bring-up. The datasheet allows 10 MHz, but jumper wires are unforgiving, so I'll raise it once the link is stable.",
+          "The overlay sets SPI mode 3, since the datasheet says the chip supports modes 0 and 3, and declares the interrupt as level high, since the datasheet says the chip's interrupt pin defaults to active high and push-pull.",
+          "Linux already ships a driver that matches this chip's name, so it has to be blacklisted or it would claim the sensor before the team's own driver does.",
+          "I compile the overlay with the device tree compiler as a syntax check before it goes near the board.",
+        ],
+      },
+      {
+        heading: "What I found",
+        text: ["Qualcomm's own documents disagree about two pins. Its pin table lists GPIO 52 as MOSI and 53 as MISO, while its data sheet and the upstream board file say the opposite. I followed the board file and our wiring diagram. If the first read of the chip fails, swapping those two wires is the first thing to try."],
+      },
+      {
+        heading: "Where it stands",
+        callout: true,
+        text: ["In progress. The overlay is written, checked against the sensor datasheet and Qualcomm's pin table, and compiles. It hasn't been loaded on the board yet, so I can't say the sensor shows up. The first test is reading the chip's ID register, which should return 0x70. The data path work starts after that."],
+      },
     ],
-    highlights: [
-      "The sensor answers its ID check on the RB5 board.",
-    ],
-    stack: ["Embedded Linux", "Device tree", "SPI", "Qualcomm RB5 board", "ST LSM6DSV16X motion sensor"],
+    stack: ["Embedded Linux", "Device tree", "SPI", "Qualcomm RB5", "ST LSM6DSV16X"],
     object: "chip",
   },
   {
