@@ -42,10 +42,19 @@ def bicycle(origin, yaw, lean, iron, frame_col=(0.18, 0.3, 0.32), basket=True):
         rim = cyl('bike_rim', c, wr - 0.017, 0.014, chrome, verts=40, rot=rot)
         cut(rim, cyl('bike_rim_in', c, wr - 0.027, 0.1, None, verts=40, rot=rot))
         cyl('bike_hub', c, 0.014, 0.04, chrome, verts=12, rot=rot)
-        for k in range(16):
-            a = k / 16 * 2 * math.pi
-            off = 0.008 if k % 2 else -0.008
-            limb(P(cx, off, wr), P(cx + math.cos(a) * (wr - 0.024), 0, wr + math.sin(a) * (wr - 0.024)), 0.0014, chrome)
+        for k in range(32):         # 32 tangent-laced spokes, alternating flanges
+            off = 0.012 if k % 2 else -0.012
+            a0 = k / 32 * 2 * math.pi; a = a0 + (0.5 if k % 4 < 2 else -0.5)
+            h0 = P(cx + math.cos(a0) * 0.018, off, wr + math.sin(a0) * 0.018)
+            limb(h0, P(cx + math.cos(a) * (wr - 0.024), 0, wr + math.sin(a) * (wr - 0.024)), 0.0011, chrome)
+        for sg in (-1, 1):          # hub flanges, axle nuts
+            cyl('bike_flange', P(cx, sg * 0.012, wr), 0.022, 0.003, chrome, verts=16, rot=rot)
+            cyl('bike_nut', P(cx, sg * 0.03, wr), 0.007, 0.008, chrome, verts=6, rot=rot)
+        for k in range(48):         # tread blocks on the tyre
+            a = k / 48 * 2 * math.pi
+            box('bike_tread', P(cx + math.cos(a) * (wr + 0.001), 0, wr + math.sin(a) * (wr + 0.001)), (0.008, 0.018, 0.004), rubber, bevel=0,
+                rot=(R @ Matrix.Rotation(-a + math.pi / 2, 3, 'Y')).to_euler())
+        limb(P(cx + math.cos(4.4) * (wr - 0.02), 0, wr + math.sin(4.4) * (wr - 0.02)), P(cx + math.cos(4.4) * (wr - 0.05), 0, wr + math.sin(4.4) * (wr - 0.05)), 0.003, chrome)  # valve
         for k in range(9):          # mudguard over the top of each wheel
             a0, a1 = math.radians(20 + k * 15), math.radians(35 + k * 15)
             limb(P(cx + math.cos(a0) * (wr + 0.018), 0, wr + math.sin(a0) * (wr + 0.018)),
@@ -65,6 +74,29 @@ def bicycle(origin, yaw, lean, iron, frame_col=(0.18, 0.3, 0.32), basket=True):
     cyl('bike_chainring', bb, 0.05, 0.006, chrome, verts=24, rot=(R @ Matrix.Rotation(math.pi / 2, 3, 'X')).to_euler())
     limb(bb, P(-0.05, 0.04, 0.05), 0.006, chrome); box('bike_pedal', P(-0.05, 0.06, 0.05), (0.05, 0.03, 0.012), rubber, bevel=0)
     limb(bb + R @ Vector((0, 0.025, 0)), rear + R @ Vector((0, 0.025, 0)), 0.004, solid('bike_chain', (0.15, 0.14, 0.13), 0.5, metal=0.8))
+    # second crank and pedal, chain guard, kickstand, rear rack, reflector, rim brakes, bell and lamp
+    limb(bb, P(0.01, -0.04, 0.17), 0.006, chrome); box('bike_pedal', P(0.01, -0.06, 0.17), (0.05, 0.03, 0.012), rubber, bevel=0)
+    guard = solid('bike_guard', (0.1, 0.1, 0.1), 0.4, metal=0.6)
+    for k in range(8):
+        t0, t1 = k / 8, (k + 1) / 8
+        q0 = bb + (rear - bb) * t0; q1 = bb + (rear - bb) * t1
+        limb(q0 + R @ Vector((0, 0.032, 0.045 - 0.02 * t0)), q1 + R @ Vector((0, 0.032, 0.045 - 0.02 * t1)), 0.004, guard)
+    limb(P(-0.08, 0.03, 0.1), P(-0.14, 0.08, 0.0), 0.006, chrome)   # kickstand
+    rk = [P(-wb - 0.05, 0, 0.34), P(-0.08, 0, 0.34)]
+    for sg in (-1, 1):
+        limb(rk[0] + R @ Vector((0, sg * 0.045, 0)), rk[1] + R @ Vector((0, sg * 0.045, 0)), 0.005, chrome)
+        limb(rk[0] + R @ Vector((0, sg * 0.045, 0)), rear + R @ Vector((0, sg * 0.03, 0)), 0.004, chrome)
+    for k in range(4):
+        x_ = -wb - 0.04 + k * (wb - 0.08 + 0.04) / 3
+        limb(P(x_, -0.045, 0.34), P(x_, 0.045, 0.34), 0.004, chrome)
+    box('bike_reflector', P(-wb - 0.06, 0, 0.32), (0.008, 0.04, 0.02), solid('reflector', (0.6, 0.04, 0.03), 0.2, emit=(0.4, 0.02, 0.01), strength=0.6), bevel=0.002)
+    for cx, top in ((wb, P(wb, 0, wr * 2 + 0.03)), (-wb, P(-wb + 0.02, 0, wr * 2 + 0.03))):
+        for sg in (-1, 1):
+            limb(top + R @ Vector((0, sg * 0.03, 0)), top + R @ Vector((0, sg * 0.03, -0.035)), 0.003, chrome)
+            box('bike_brakepad', top + R @ Vector((0, sg * 0.016, -0.038)), (0.02, 0.006, 0.008), rubber, bevel=0)
+    cyl('bike_lampbody', P(0.25, 0, 0.47), 0.022, 0.035, chrome, verts=16, rot=(R @ Matrix.Rotation(math.pi / 2, 3, 'Y')).to_euler())
+    cyl('bike_lamplens', P(0.27, 0, 0.47), 0.018, 0.004, solid('bike_lens', (0.9, 0.85, 0.6), 0.1, emit=(0.6, 0.5, 0.3), strength=0.5), verts=16,
+        rot=(R @ Matrix.Rotation(math.pi / 2, 3, 'Y')).to_euler())
     # seat post, sprung saddle
     sp = P(-0.14, 0, 0.5); limb(seat, sp, 0.008, chrome)
     sphere('bike_saddle', sp + R @ Vector((0, 0, 0.015)), 0.06, leather, 16, (1.3, 0.75, 0.3)).rotation_euler = R.to_euler()

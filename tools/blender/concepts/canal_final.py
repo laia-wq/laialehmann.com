@@ -1293,9 +1293,19 @@ def quay_ladder(x, y, ang, top=0.28):
     for k in range(5):
         p = Vector((x, y, top - 0.05 - k * 0.08))
         limb(p + Vector((math.cos(ang), math.sin(ang), 0)) * 0.08, p - Vector((math.cos(ang), math.sin(ang), 0)) * 0.08, 0.008, rustm)
+    # the stiles end in grab hoops that curve back over the coping and are fixed into the quay
+    side = Vector((-math.sin(ang), math.cos(ang), 0))
+    land = side if on_quay(Vector((x, y, 0)) + side * 0.25) else -side
     for sg in (-1, 1):
         q = Vector((x, y, 0)) + Vector((math.cos(ang), math.sin(ang), 0)) * sg * 0.08
-        limb(q + Vector((0, 0, -0.15)), q + Vector((0, 0, top + 0.18)), 0.01, rustm)
+        z1 = top + 0.12; R = 0.075
+        limb(q + Vector((0, 0, -0.15)), q + Vector((0, 0, z1)), 0.01, rustm)
+        c = q + land * R + Vector((0, 0, z1))
+        pts = [c - land * R * math.cos(t) + Vector((0, 0, R * math.sin(t))) for t in [k / 8 * math.pi for k in range(9)]]
+        for a_, b_ in zip(pts, pts[1:]): limb(a_, b_, 0.01, rustm)
+        foot = q + land * 2 * R
+        limb(pts[-1], foot + Vector((0, 0, top + 0.01)), 0.01, rustm)
+        cyl('ladder_shoe', foot + Vector((0, 0, top + 0.012)), 0.018, 0.012, rustm, verts=10)
 
 def gable_end(x, y0, y1, z0, rise, mat, oculus=True, side=1):
     """Fill the triangle under a gable roof (ridge along x) on the +x end, with a round window."""
@@ -2353,9 +2363,19 @@ def quay_ladder(x, y, ang, top=0.28):
     for k in range(5):
         p = Vector((x, y, top - 0.05 - k * 0.08))
         limb(p + Vector((math.cos(ang), math.sin(ang), 0)) * 0.08, p - Vector((math.cos(ang), math.sin(ang), 0)) * 0.08, 0.008, rustm)
+    # the stiles end in grab hoops that curve back over the coping and are fixed into the quay
+    side = Vector((-math.sin(ang), math.cos(ang), 0))
+    land = side if on_quay(Vector((x, y, 0)) + side * 0.25) else -side
     for sg in (-1, 1):
         q = Vector((x, y, 0)) + Vector((math.cos(ang), math.sin(ang), 0)) * sg * 0.08
-        limb(q + Vector((0, 0, -0.15)), q + Vector((0, 0, top + 0.18)), 0.01, rustm)
+        z1 = top + 0.12; R = 0.075
+        limb(q + Vector((0, 0, -0.15)), q + Vector((0, 0, z1)), 0.01, rustm)
+        c = q + land * R + Vector((0, 0, z1))
+        pts = [c - land * R * math.cos(t) + Vector((0, 0, R * math.sin(t))) for t in [k / 8 * math.pi for k in range(9)]]
+        for a_, b_ in zip(pts, pts[1:]): limb(a_, b_, 0.01, rustm)
+        foot = q + land * 2 * R
+        limb(pts[-1], foot + Vector((0, 0, top + 0.01)), 0.01, rustm)
+        cyl('ladder_shoe', foot + Vector((0, 0, top + 0.012)), 0.018, 0.012, rustm, verts=10)
 
 def gable_end(x, y0, y1, z0, rise, mat, oculus=True, side=1):
     """Fill the triangle under a gable roof (ridge along x) on the +x end, with a round window."""
@@ -3319,7 +3339,7 @@ cardboard_box((1.53, 2.13, g0), (0.2, 0.14, 0.15), -0.08, open_flaps=True)  # op
 dustbin((0.84, 2.11, 0.36), 0.0)                             # an old galvanised dustbin on the doorstep, lid ajar
 flat_cardboard((2.08, 2.17, g0), 0.0)                         # flattened boxes tied with string, leaning on the wall
 # an old town bike leaning on the bakery's canal side, baguettes in the basket
-_b = set(bpy.data.objects.keys()); EX.bicycle((-2.615, -0.8, 0.341), math.pi / 2, -0.12, iron); GROUPS_NEW = {'bike': set(bpy.data.objects.keys()) - _b}
+_b = set(bpy.data.objects.keys()); EX.bicycle((-2.615, -0.73, 0.341), math.pi / 2, -0.12, iron); GROUPS_NEW = {'bike': set(bpy.data.objects.keys()) - _b}
 # washing strung low across from the bakery to the tall house
 _b = set(bpy.data.objects.keys())
 # long banners on poles off the walls
@@ -3406,7 +3426,7 @@ def old_chair(x, y, z, a):
         limb(P(-0.08 * math.cos(t0), -0.08 * math.sin(t0) - 0.02, 0.29), P(-0.08 * math.cos(t1), -0.08 * math.sin(t1) - 0.02, 0.29), 0.012, fur)
 old_chair(-4.5, -3.12, 0.28, 0.35)
 cyl('mailbox', (1.95, 2.2, 0.62), 0.07, 0.24, solid('mailbox', (0.5, 0.12, 0.1), 0.5), verts=14, rot=(math.pi / 2, 0, 0))
-for (x, y, a) in ((-2.0, 2.6, 0.0), (2.85, 1.2, math.pi), (-2.6, -1.6, 0.0), (-4.85 + 0.0, 2.0, 0.0)):
+for (x, y, a) in ((-2.0, 2.6, 0.0), (2.85, 1.2, math.pi), (-4.85 + 0.0, 2.0, 0.0)):
     quay_ladder(x, y, a + math.pi / 2)
 cyl('outflow', (-2.0, 3.6, 0.15), 0.05, 0.25, rustm, verts=10, rot=(0, math.pi / 2, 0))
 for k in range(4):
