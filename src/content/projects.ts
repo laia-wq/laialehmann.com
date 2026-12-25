@@ -293,53 +293,153 @@ export const projects: Project[] = [
     object: "flame",
   },
   {
-    id: 'watif',
-    title: 'Waterloo API & WatIf',
-    status: 'in-progress',
-    summary: 'An API for Waterloo deadlines and requirements, and an app built on it.',
-    body: [
-      'The Waterloo API gathers deadlines and requirements in one place. WatIf sits on top of it and helps students figure out what they want to do long-term.',
-      'I hope to present it to Waterloo and get it adopted.',
-    ],
-    object: 'compass',
-  },
-  {
-    id: 'pipe-swarm',
-    title: "Pipe-Exploring Robot Swarm",
-    status: 'in-progress',
-    summary: "Small, simple robots that go into underground pipes through one opening, explore every branch on their own, and come back with a map and video.",
+    id: "watif",
+    title: "Waterloo API & WatIf",
+    status: "in-progress",
+    summary: "A degree planner that shows what breaks when you change your plan.",
+    lead: "WatIf lets a student move, fail or add a course and see what that does to the rest of their degree. I'm a first-year engineering student, and I started it because my university's rules are published for people to read, not for software to check. Its open data service gives prerequisites as plain text and has no degree requirements at all. So most of the project is a rules engine that turns the official wording into something a program can test, with a planner on top. It covers my own program and entry year first.",
     body: [],
-    lead: "I'm building a team of small, simple robots that go into underground pipes through one opening, explore the branches on their own, and come back with a map and video of what's inside.",
     sections: [
       {
-        heading: 'The problem',
-        text: [
-          "Cities and inspection companies need to know what's going on inside their pipes, but a lot of a network is hard to reach today. Pipes branch, narrow and turn, and anything that goes in has to come back out.",
+        heading: "What it does",
+        kind: "features",
+        list: [
+          "All eight terms on one page: if I move one third-year course from 3A to 4A, it tells me that a 3B course depends on it, and links to the official page",
+          "Offering warnings: it flags a course that hasn't recently run in the season you picked. That's a warning and not an error, because future schedules aren't published",
+          "Term averages: it projects them from the grades you enter, and whether you could move on to the next term",
+          "Specializations and options: it tracks progress toward 4 specializations and 13 engineering options, and lists what's missing",
         ],
       },
       {
-        heading: 'Where I am',
+        heading: "How it's built",
+        kind: "choices",
         text: [
-          "I'm building a working demo now. The first goal is one robot that can explore a test pipe and find its way back out by itself. More robots come after that, splitting up the branches between them.",
+          "The engine is Python with Pydantic, behind a FastAPI service. The planner is Next.js, React and TypeScript, and contains no academic rules of its own. I set the scope and the reliability requirements, and directed an AI coding agent that wrote the code. No AI model decides whether a plan is valid. A few choices shaped the rest:",
+        ],
+        list: [
+          "Every check answers yes, no or unknown. Unclear wording is kept as written and reported as unknown, because a wrong green check is worse than no answer.",
+          "An ordinary parser reads the rules, so the same text always gives the same result. It handled 118 of the 121 rules from my program's course pages, and a separate check looks for any course code, level or grade it dropped.",
+          "One elective can fit several requirements, so filling slots in order can report a gap that isn't there. The engine uses bipartite matching to find the best assignment, tested against brute force on 120 random course sets.",
+          "Each approval is tied to a fingerprint of the rule's text and structure, so a changed rule goes back to review. Across four years of real course data, 80 to 88% of rules stayed identical from one year to the next, so most approvals should carry over.",
         ],
       },
       {
-        heading: "What's next",
+        heading: "What I found",
         text: [
-          "I plan to start a design team focused on making the best version of the robot: 3D-printing the parts, and finding ways to make it smaller and move more efficiently. The aim is a version good enough to take to investors.",
+          "The official pages don't always agree. Nine of my program's 39 required courses are scheduled in a term when their own course page says you can't take them. The engine reports those as conflicts between sources instead of blaming the student's plan.",
+          "Going past my own program was harder. The engine now loads all 5,150 undergraduate courses, with 4,730 rules between them. About 85% parse completely, but 1,361 of those name groups of students that the engine can't match to programs yet, so the answer there is often unknown.",
         ],
+      },
+      {
+        heading: "Where it stands",
         callout: true,
+        text: [
+          "It's a working prototype that runs locally. It isn't online and has no users yet. The automated tests pass, but no person has reviewed the rules, so it never calls a plan fully valid. Degree requirements cover only my program, and minors and exchanges aren't supported. The next step is for me to check the 62 rules behind my required courses by hand.",
+        ],
       },
     ],
-    object: 'blocks',
+    stack: ["Python", "FastAPI", "Next.js", "TypeScript"],
+    object: "compass",
   },
   {
-    id: 'brita-robot',
-    title: 'Sink-finding robot',
-    status: 'in-progress',
-    summary: 'Real hardware that finds a sink and fills your Brita filter.',
-    body: ['A robot that finds the sink on its own and fills your Brita filter.'],
-    object: 'droplet',
+    id: "pipe-swarm",
+    title: "Pipe-Exploring Robot Swarm",
+    status: "in-progress",
+    summary: "Small robots that explore branching pipes and find their own way home.",
+    lead: "Swarm is a project to map buried pipes with a team of small, simple robots instead of one big one. I saw a film when I was younger where lots of tiny robots did complex things together, and I wanted to build a version that solves a real problem. Pipes seemed like a good fit: they branch, radio fades underground, and cities already pay to inspect them, about US$4 per foot in public bids. So far I have one working prototype and a simulator for the full team.",
+    body: [],
+    sections: [
+      {
+        heading: "The problem",
+        text: [
+          "Robots that fit in 6-inch pipe already exist, and one lists for about US$32,500, so being small isn't enough. What I want to test is whether several cheap robots can go in through one opening, split up at the junctions and cover a whole network.",
+        ],
+      },
+      {
+        heading: "What I did",
+        text: [
+          "I chose the problem, set the rules the robot follows, and put together the robot and test pipe. I used Claude, an AI assistant, to write the first version of the code and run the simulations. The robot, battery and controller cost $134 CAD, shipping included.",
+          "The rules are simple: take a branch nobody has tried, back up at a dead end, go home while there's enough battery, and call for help if stuck. In a dry 8-inch test pipe, the prototype reaches a junction, explores both branches and returns to the entrance by itself.",
+        ],
+      },
+      {
+        heading: "How it's built",
+        kind: "choices",
+        text: [
+          "The robot is a ready-made Cutebot Pro base with a micro:bit V2, programmed in TypeScript through MakeCode. I bought the base so the time went into behaviour, not wiring. The simulators are plain JavaScript.",
+        ],
+        list: [
+          "The robot saves the direction and length of each pipe it drives, then follows that list backwards to get home.",
+          "It reverses out of dead ends, because at about 17.5 cm corner to corner it barely fits sideways in an 8-inch pipe. It only turns at junctions.",
+          "The software can't read the battery level, so the robot works from a distance and time budget and keeps 1.5 times what the trip home should need.",
+          "It can't see side openings, so a black square on the floor marks each junction. Real pipes don't have those, so the next version needs side sensors.",
+          "The same code that runs on the robot also runs against simulated pipes. It got home in all 1,000 random networks with up to 3% wheel slip, but only 237 of 300 with up to 10%, so slip is the main weakness.",
+        ],
+      },
+      {
+        heading: "What the simulations showed",
+        text: [
+          "These results depend on assumed ranges and failure rates, not field data.",
+          "In networks with 480 metres of pipe, 20 robots mapped 31% with a 120 metre range and 93% with 300 metres. Making robots five times more likely to get stuck cut the pipe filmed by five robots from 70% to 32%.",
+          "My first comparison was too kind to the swarm: it assumed about half the pipe was too narrow for a large robot, but two Canadian city tenders showed 4% and 14%. With 4 to 12% narrow pipe, ten small robots mapped 88% and one large robot about 56%. Doubling the large robot's battery brought it to 78 to 84%, nearly a tie.",
+        ],
+      },
+      {
+        heading: "Where it stands",
+        callout: true,
+        text: [
+          "It's an early prototype. One robot works in a dry test pipe, and the team of robots only exists in simulation. It isn't waterproof and has no camera yet. No city or inspection company has tried it. Next is a second robot, so the two can split up at a junction.",
+        ],
+      },
+    ],
+    stack: ["micro:bit", "TypeScript", "MakeCode", "JavaScript"],
+    object: "blocks",
+  },
+  {
+    id: "brita-robot",
+    title: "Pitcher-Filling Robot",
+    status: "in-progress",
+    summary: "A countertop machine that works the kitchen tap, fills a water filter pitcher and sends a notification when it's done.",
+    lead: "I don't like the taste of my tap water, so I use a filter pitcher, and I never seem to have time to fill it. It's a slow job for something so small: you fill the top, wait for it to drain, then fill it again. I built this robot to do the whole thing without me standing there, and without leaving the tap running while the filter drains.",
+    body: [],
+    sections: [
+      {
+        heading: "The problem",
+        text: [
+          "Lifting the pitcher is the obvious approach, and it's the one I dropped first. A typical 6-cup pitcher holds 1.4 L and weighs roughly 2.2 kg full, while a popular low-cost robot arm is rated for about 0.5 kg. So the pitcher never moves. The robot brings the water to it.",
+          "My first full design drove itself to the sink and used an arm to work the tap. The estimate came to about C$1,150. For a normal lever tap, one motor is enough, so I cut the design down to a machine I place by the sink myself, estimated at about C$150.",
+        ],
+      },
+      {
+        heading: "How it works",
+        text: [
+          "A tub sits in the sink under the tap. The robot opens the tap, closes it when the tub is full, and pumps the water into the pitcher. Then it waits with the tap off until the filter has drained, and repeats until the pitcher is full. If something looks wrong, like no water arriving, it sends me a notification instead of carrying on.",
+        ],
+      },
+      {
+        heading: "How it's built",
+        kind: "choices",
+        text: [
+          "The controller is an ESP32-S3, which reads the sensors, runs the pump through a relay and sends notifications over Wi-Fi using ntfy. A few choices shaped the rest:",
+        ],
+        list: [
+          "A scale under the pitcher tells the robot when to stop, but it can't tell when to refill, because the total weight stays the same while water drains through the filter. A distance sensor above the top compartment covers that, and a second one watches the tub.",
+          "Pumping replaced my earlier idea of pouring cup by cup. With a 0.7 L tub, 1.4 L takes 4 tap movements instead of about 12, and if each movement worked 95% of the time, the odds of a clean run would go from about 54% to 81%.",
+          "The motor is strapped to the part of the tap that doesn't turn and moves the handle through a stiff rod. It pushes against the tap itself, so nothing can slide around on the counter.",
+          "I sized the tap motor from the handle force. A 20 kg·cm servo on a 3 cm arm, run at half its rating, should manage about 2 kg of pull by my calculation, compared with about 0.7 kg for the three-motor arm I'd considered.",
+        ],
+      },
+      {
+        heading: "Where it stands",
+        callout: true,
+        text: [
+          "It's a first prototype for one lever tap. I haven't run enough trials to quote a success rate. It also has a known weak spot: if the power cuts out while the tap is open, the water keeps running, so I only use it when I'm nearby.",
+          "The longer-term goal is a robot that can find and work a tap in a kitchen it has never seen. The print files for the next step are ready: a three-joint arm based on the open-source SO-101, with a new mount at the end for swapping tools. It hasn't been printed yet.",
+        ],
+      },
+    ],
+    stack: ["ESP32-S3", "ntfy"],
+    object: "droplet",
   },
   {
     id: 'wrl',

@@ -426,7 +426,7 @@ export const WINDOWS: WindowSpec[] = [
       { project: 'signwise', label: 'Signwise', play: signPlay },
     ] },
   { id: 'swarm', building: 'blue', label: 'Pipe-exploring robots', panes: [{ project: 'pipe-swarm', label: 'Pipe-exploring robots', play: swarmPlay }] },
-  { id: 'robot', building: 'tall', label: 'Sink-finding robot', panes: [{ project: 'brita-robot', label: 'Sink-finding robot', play: robotPlay }] },
+  { id: 'robot', building: 'tall', label: 'Pitcher-Filling Robot', panes: [{ project: 'brita-robot', label: 'Pitcher-Filling Robot', play: robotPlay }] },
   { id: 'watif', building: 'shop', label: 'Waterloo', panes: [{ project: 'watif', label: 'Waterloo API & WatIf', play: calendarPlay }] },
   { id: 'lilies', building: 'corner', label: 'Lilies', scene: 'lilies',
     panes: [
