@@ -761,75 +761,62 @@ function desk(room: Element) {
   lid.setAttribute('d', 'M 150 290 L 196 290 L 205 246 L 202 244 Z');                     // laptop
 }
 
-/** Waterloo API + WatIf: someone at a laptop under a wall plan of terms.
- *  As she types, courses drop into four term columns; she sits back, hand to
- *  chin (what if?), and the last two terms slide away while a different path
- *  branches in. A nod, back to typing, and the plan fades to start again. */
+/** Waterloo API + WatIf: someone at a laptop plans their degree. On the wall,
+ *  four years on a line; as she types, each year fills in and gets a tick.
+ *  When the fourth is done a graduation cap lifts off it and lands on her
+ *  head; she sits back, pleased. */
 export const calendarPlay: Play = (svg, PW) => {
   const { room } = stage(svg, PW);
-  desk(room);
-  const who = person(room, { hair: 'long', build: 0.95 });
-  const board = el('g', {}, room);
-  const COLS = [146, 182, 218, 254], CW = 30;
-  for (const x of COLS) {
-    el('rect', { x, y: 44, width: CW, height: 6, rx: 2, stroke: 'none' }, board);          // term label
-    el('path', { d: `M ${x - 2} 56 L ${x - 2} 206`, fill: 'none', 'stroke-width': 1.2, opacity: 0.5 }, board);
-  }
-  type Blk = { g: Element; t0: number };
-  const first: Blk[] = [], alt: Blk[] = [];
-  const heights = [[30, 22, 34], [26, 34, 24], [34, 26, 28], [22, 30, 32]];
-  let k = 0;
-  COLS.forEach((x, c) => {
-    let y = 60;
-    heights[c].forEach((h) => {
-      const g = el('g', {}, board);
-      el('rect', { x: x + 1, y, width: CW - 2, height: h, rx: 4, stroke: 'none' }, g);
-      el('rect', { x: x + 5, y: y + 6, width: 14, height: 2.4, rx: 1, fill: '#f4e1c0', stroke: 'none', opacity: 0.0 }, g);
-      first.push({ g, t0: 0.4 + k * 0.42 }); k++;
-      y += h + 8;
-    });
+  // a desk tall enough to sit at: her thighs pass under its top
+  const DESK = 262;
+  el('rect', { x: 124, y: DESK, width: 156, height: 8, rx: 1.5, stroke: 'none' }, room);
+  el('path', { d: `M 134 ${DESK + 8} L 134 396 M 270 ${DESK + 8} L 270 396 M 134 ${DESK + 30} L 270 ${DESK + 30}`, fill: 'none', 'stroke-width': 6 }, room);
+  // an office chair: curved back, seat, gas stem, five-star base on castors
+  el('path', { d: 'M 66 300 Q 60 252 70 214 Q 74 206 80 210 Q 72 250 78 298 Z', stroke: 'none' }, room);
+  el('path', { d: 'M 76 300 L 128 300 Q 132 300 132 305 L 132 308 L 74 308 Z', stroke: 'none' }, room);
+  el('path', { d: 'M 102 308 L 102 368 M 76 376 L 128 376 M 102 368 L 76 376 M 102 368 L 128 376', fill: 'none', 'stroke-width': 5 }, room);
+  for (const x of [76, 102, 128]) el('circle', { cx: x, cy: 382, r: 4.5, stroke: 'none' }, room);
+  // a laptop: thin base with a keyboard step, the hinge, the lid tilted back with its screen bezel
+  el('path', { d: `M 148 ${DESK} L 148 ${DESK - 3} Q 148 ${DESK - 5} 151 ${DESK - 5} L 200 ${DESK - 5} L 202 ${DESK} Z`, stroke: 'none' }, room);
+  el('circle', { cx: 200, cy: DESK - 4, r: 3, stroke: 'none' }, room);
+  el('path', { d: `M 198 ${DESK - 5} L 211 ${DESK - 48} Q 212 ${DESK - 51} 215 ${DESK - 50} L 216 ${DESK - 49} L 203 ${DESK - 4} Z`, stroke: 'none' }, room);
+  el('path', { d: `M 152 ${DESK - 6} L 152 ${DESK - 2} L 162 ${DESK - 2}`, fill: 'none', stroke: '#f4e1c0', 'stroke-width': 0.8, opacity: 0.5 }, room);
+  const who = person(room, { hair: 'pony', build: 0.92 });
+  const XS = [150, 192, 234, 276], Y = 120;
+  el('path', { d: `M ${XS[0]} ${Y} L ${XS[3]} ${Y}`, fill: 'none', 'stroke-width': 3 }, room);
+  const fills: Element[] = [], ticks: Element[] = [];
+  XS.forEach((x, i) => {
+    el('circle', { cx: x, cy: Y, r: 14, fill: '#f4e1c0', 'stroke-width': 3 }, room);
+    fills.push(el('circle', { cx: x, cy: Y, r: 14, stroke: 'none', opacity: 0 }, room));
+    ticks.push(el('path', { d: `M ${x - 6} ${Y} l 4 5 l 8 -10`, fill: 'none', stroke: '#f4e1c0', 'stroke-width': 3, opacity: 0 }, room));
+    const n = el('text', { x, y: Y + 34, 'font-size': 15, 'text-anchor': 'middle', 'font-family': 'Georgia, serif', stroke: 'none' }, room);
+    n.textContent = String(i + 1);
   });
-  // the other path: fewer, longer courses in the last two terms
-  const altH = [[44, 40], [38, 50]];
-  [COLS[2], COLS[3]].forEach((x, c) => {
-    let y = 60;
-    altH[c].forEach((h, i) => {
-      const g = el('g', { opacity: 0 }, board);
-      el('rect', { x: x + 1, y, width: CW - 2, height: h, rx: 6, stroke: 'none' }, g);
-      alt.push({ g, t0: 8.0 + (c * 2 + i) * 0.35 });
-      y += h + 10;
-    });
-  });
-  const fork = el('path', { d: `M ${COLS[1] + CW} 120 C 212 120 210 84 ${COLS[2] + 2} 84 M ${COLS[1] + CW} 120 C 212 120 210 150 ${COLS[2] + 2} 150`,
-    fill: 'none', 'stroke-width': 2.4, 'stroke-dasharray': '120', 'stroke-dashoffset': '120' }, board);
-  const q = el('text', { x: 112, y: 150, 'font-size': 44, 'font-weight': 700, 'font-family': 'Georgia, serif', stroke: 'none', opacity: 0 }, room);
-  q.textContent = '?';
-  const LOOP = 14;
+  const cap = el('g', {}, room);
+  el('path', { d: 'M -17 -1 L 0 -8 L 17 -1 L 0 6 Z', stroke: 'none' }, cap);
+  el('path', { d: 'M -9 2 L -9 9 Q 0 13 9 9 L 9 2', stroke: 'none' }, cap);
+  el('path', { d: 'M 13 0 Q 15 6 14 13', fill: 'none', 'stroke-width': 1.6 }, cap);
+  el('circle', { cx: 14, cy: 14, r: 2, stroke: 'none' }, cap);
+  const LOOP = 11;
   return (time: number) => {
     const t = time % LOOP;
-    const reset = seg(t, 12.6, 13.6);
-    first.forEach(({ g, t0 }, i) => {
-      const inn = seg(t, t0, t0 + 0.45);
-      const away = i >= 6 ? seg(t, 7.0, 7.8) : 0;
-      g.setAttribute('transform', `translate(${away * 40} ${(1 - inn) * -22})`);
-      g.setAttribute('opacity', String(inn * (1 - away) * (1 - reset)));
+    const out = seg(t, 10.2, 10.9);
+    fills.forEach((f, i) => {
+      f.setAttribute('opacity', String(seg(t, 1 + i * 1.5, 1.5 + i * 1.5) * (1 - out)));
+      ticks[i].setAttribute('opacity', String(seg(t, 1.4 + i * 1.5, 1.7 + i * 1.5) * (1 - out)));
     });
-    alt.forEach(({ g, t0 }) => {
-      const inn = seg(t, t0, t0 + 0.5);
-      g.setAttribute('transform', `translate(${(1 - inn) * -18} 0)`);
-      g.setAttribute('opacity', String(inn * (1 - reset)));
-    });
-    fork.setAttribute('stroke-dashoffset', String(120 * (1 - seg(t, 7.4, 8.4))));
-    fork.setAttribute('opacity', String(1 - reset));
-    const think = seg(t, 5.6, 6.3) * (1 - seg(t, 7.6, 8.2));
-    q.setAttribute('opacity', String(think));
-    q.setAttribute('transform', `translate(0 ${-think * 6})`);
-    const typing = t < 5.6 || t > 9.8 ? Math.sin(time * 14) * 2 : 0;
-    const nod = Math.sin(seg(t, 9.0, 9.8) * Math.PI * 2) * 0.12;
-    who({ x: 84, face: 1, walk: 0, ph: 0, sit: true, hipY: 296, lean: 6 - think * 9,
-      look: (t < 5.6 ? -0.12 : 0.3 * think + 0.05) + nod,
-      hand: [164 + typing - think * 10, 284 - think * 4],
-      hand2: think > 0.02 ? [154 - think * 48, 286 - think * 98] : [154 - typing, 286] });
+    const done = seg(t, 7.2, 7.9) * (1 - out);
+    const typing = done < 0.3 ? Math.sin(time * 14) * 1.8 : 0;
+    const lean = 10 - done * 12;
+    const pose = who({ x: 100, face: 1, walk: 0, ph: 0, sit: true, hipY: 300, lean, look: -0.18 + done * 0.42,
+      hand: [166 + typing - done * 18, DESK - 7 + done * 4], hand2: [158 - typing - done * 16, DESK - 6 + done * 6] });
+    // the cap: appears over year 4, lifts, arcs across and settles on her head
+    const headX = 100 + 4 + lean * 1.4 - 3, headTop = pose.shY - 30 - 27;
+    const show = seg(t, 7.0, 7.3), fly = seg(t, 7.6, 8.6);
+    const x0 = XS[3], y0 = Y - 26;
+    const cx = x0 + (headX - x0) * fly, cy = y0 + (headTop - y0) * fly - Math.sin(fly * Math.PI) * 46;
+    cap.setAttribute('transform', `translate(${cx} ${cy}) rotate(${(1 - fly) * 0 + Math.sin(fly * Math.PI) * -25 + fly * -8})`);
+    cap.setAttribute('opacity', String(show * (1 - out)));
   };
 };
 

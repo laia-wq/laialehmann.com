@@ -238,39 +238,47 @@ export class LilyScene {
       this.panes.forEach((_, k) => {
         const [a, b, cc, d, e, f] = this.paneM(k);
         c.setTransform(a * s, b * s, cc * s, d * s, e * s, f * s);
-        for (const L of this.rows[k][which]) drawLily(c, L, t + (which === 'back' ? 0.7 : 0));
+        // the rain panes keep only the front row: the blurred back row made them busy
+        if (!(which === 'back' && this.panes[k].kind === 'rain')) for (const L of this.rows[k][which]) drawLily(c, L, t + (which === 'back' ? 0.7 : 0));
         if (which === 'front' && this.panes[k].kind === 'rain' && this.rainAmt > 0.01) this.drawRainInk(c, k, t);
       });
     }
   }
 
-  /** Rain as part of the shadow play: dark streaks slanting down behind the
-   *  glass, thickening as it sets in, with little splashes at the bottom. */
+  /** Rain as part of the shadow play: each drop has its own random place,
+   *  speed, length and depth, and is put back at a random spot when it lands,
+   *  so the fall is continuous with no rows or repeating rhythm. */
+  private rainP: { x: number; y: number; v: number; len: number; z: number }[][] = [];
+  private rainT: number[] = [];
   private drawRainInk(c: CanvasRenderingContext2D, k: number, t: number) {
-    const PW = H * this.panes[k].aspect, n = Math.round((PW / 4) * this.rainAmt);
+    const PW = H * this.panes[k].aspect;
+    const want = Math.round((PW / 2.6) * this.rainAmt);
+    const ps = (this.rainP[k] ??= []);
+    const dt = Math.min(0.05, Math.max(0, t - (this.rainT[k] ?? t))); this.rainT[k] = t;
+    const spawn = (anywhere: boolean) => {
+      const z = Math.random();
+      return { x: -30 + Math.random() * (PW + 50), y: anywhere ? Math.random() * (H + 40) - 20 : -20 - Math.random() * 60,
+        v: H * (1.5 + z * 1.3 + Math.random() * 0.3), len: 9 + z * 16 + Math.random() * 5, z };
+    };
+    while (ps.length < want) ps.push(spawn(true));
+    if (ps.length > want) ps.length = want;
+    const slant = 0.2;
     c.save();
     c.lineCap = 'round';
-    c.strokeStyle = `rgba(${INK}, ${0.55 * Math.min(1, this.rainAmt * 1.5)})`;
-    c.lineWidth = 1.7;
-    c.beginPath();
-    for (let i = 0; i < n; i++) {
-      const sp = 0.9 + ((i * 7919) % 13) / 13 * 0.6, ph = ((i * 0.618) % 1);
-      const u = this.motion ? (t * sp + ph) % 1 : ph;
-      const x = ((i * 37.7) % (PW + 40)) - 20, y = -30 + u * (H + 40), len = 14 + (i % 5) * 3;
-      c.moveTo(x + u * 18, y); c.lineTo(x + u * 18 - len * 0.18, y - len);
+    const a0 = Math.min(1, this.rainAmt * 1.5);
+    // two depths: far drops thin and faint, near drops darker
+    for (const [lo, hi, w, al] of [[0, 0.55, 1.0, 0.32], [0.55, 1.01, 1.6, 0.55]] as const) {
+      c.strokeStyle = `rgba(${INK}, ${al * a0})`;
+      c.lineWidth = w;
+      c.beginPath();
+      for (const d of ps) {
+        if (d.z < lo || d.z >= hi) continue;
+        if (this.motion) { d.y += d.v * dt; d.x += d.v * dt * slant; }
+        if (d.y - d.len > H + 10 || d.x > PW + 40) Object.assign(d, spawn(false));
+        c.moveTo(d.x, d.y); c.lineTo(d.x - d.len * slant, d.y - d.len);
+      }
+      c.stroke();
     }
-    c.stroke();
-    // splashes where it lands
-    c.lineWidth = 1.2;
-    c.beginPath();
-    for (let i = 0; i < n / 3; i++) {
-      const ph = ((i * 0.381) % 1), u = this.motion ? (t * 1.7 + ph) % 1 : ph;
-      if (u > 0.35) continue;
-      const x = ((i * 53.3) % PW), y = H - 6, r = 2 + u * 14;
-      c.moveTo(x - r, y - r * 0.5); c.quadraticCurveTo(x - r * 0.4, y - r * 0.2, x, y);
-      c.moveTo(x + r, y - r * 0.5); c.quadraticCurveTo(x + r * 0.4, y - r * 0.2, x, y);
-    }
-    c.stroke();
     c.restore();
   }
 
