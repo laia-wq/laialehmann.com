@@ -471,7 +471,7 @@ def design_windows(sc, street_cam, G):
                 if not ok: hits.append('NONE'); break
                 o_ = loc + d_ * 1e-4
                 if ob.hide_render: continue
-                hits.append('%s@(%.3f,%.3f,%.3f)' % (ob.name, loc.x, loc.y, loc.z))
+                hits.append('%s[%s]@(%.3f,%.3f,%.3f)' % (ob.name, ob.active_material.name if ob.active_material else '-', loc.x, loc.y, loc.z))
             print('PROBE', uv, ' -> '.join(hits))
         sys.exit(0)
     if not os.environ.get('SKIP_STILL'):
@@ -607,7 +607,7 @@ def zoom_generic(sc, street_cam, G, zid):
         DK.dress_closeup(sc, 'design', (-4.1, -2.8, 0.9, 1.6, 2.55, 3.75), windows_u=(-3.45,), robot=True)
     if zid == 'watif':
         import detail_kit as DK
-        DK.dress_closeup(sc, 'watif', (-0.6, 1.0, 1.9, 2.5, 1.3, 2.9), windows_u=(0.21,))
+        DK.dress_closeup(sc, 'watif', (-1.05, 1.45, 1.9, 2.5, 1.3, 2.9), windows_u=(-0.56, 0.21, 0.99))
     if zid == 'lilies':
         import detail_kit as DK
         DK.dress_closeup(sc, 'lilies', (2.9, 4.8, -0.7, 0.6, 0.55, 2.9), windows_u=(3.79, 4.26, 3.3, 4.2))
@@ -723,7 +723,7 @@ def zoom_generic(sc, street_cam, G, zid):
                 if not ok: hits.append('NONE'); break
                 o_ = loc + d_ * 1e-4
                 if ob.hide_render: continue
-                hits.append('%s@(%.3f,%.3f,%.3f)' % (ob.name, loc.x, loc.y, loc.z))
+                hits.append('%s[%s]@(%.3f,%.3f,%.3f)' % (ob.name, ob.active_material.name if ob.active_material else '-', loc.x, loc.y, loc.z))
             print('PROBE', uv, ' -> '.join(hits))
         sys.exit(0)
     if not os.environ.get('SKIP_STILL'):

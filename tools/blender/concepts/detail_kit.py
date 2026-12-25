@@ -466,6 +466,12 @@ def dress_closeup(sc, kind, region, windows_u=(), shutter_paint=None, robot=Fals
         wallb = [o for o in objs if base(o) == 'B']
         if wallb: swap_material(wallb, lime('dk_lime_B', _base_colour(wallb[0].active_material, (0.5, 0.52, 0.42)))); _flat(wallb)
         swap_material([o for o in objs if base(o) in ('sill', 'lintel', 'string', 'coping') and _inside(o, region)], stone)
+        # in the close-up, the neighbours get the same frosted glass and painted frame as the WatIf window
+        fg = bpy.data.materials.get('frosted_glow'); zf = bpy.data.materials.get('zoom_frame')
+        if fg:
+            nb = [o for o in objs if base(o) == 'pane' and _inside(o, region)]
+            swap_material(nb, fg); print('DRESS frosted neighbours', [o.name for o in nb])
+        if zf: swap_material([o for o in objs if base(o) in ('mull', 'frame', 'wc', 'wct') and _inside(o, region)], zf)
     if kind == 'lilies':
         wallc = [o for o in objs if base(o) == 'C']
         if wallc:
@@ -666,6 +672,13 @@ def dress_street(sc):
     for o in cs:
         a, b = _bbox(o); lo = Vector([min(lo[j], a[j]) for j in range(3)]); hi = Vector([max(hi[j], b[j]) for j in range(3)])
     boxes.append((lo.x - 0.05, hi.x + 0.05, lo.y - 0.05, hi.y + 0.05, max(0.0, lo.z - 0.05), hi.z + 0.4))
+    # the WatIf floor: its window and both neighbours dressed alike (frames, shutters, sills, plaster)
+    dress_closeup(sc, 'watif', (-1.05, 1.45, 1.9, 2.5, 1.3, 2.9), windows_u=(-0.56, 0.21, 0.99))
+    lo = Vector((-1.05, 1.9, 1.3)); hi = Vector((1.45, 2.5, 2.9))
+    for o in sc.objects:
+        if o.type == 'MESH' and o.name.split('.')[0] == 'B':
+            a, b = _bbox(o); lo = Vector([min(lo[j], a[j]) for j in range(3)]); hi = Vector([max(hi[j], b[j]) for j in range(3)])
+    boxes.append((lo.x - 0.05, hi.x + 0.05, lo.y - 0.05, hi.y + 0.3, max(0.0, lo.z - 0.05), hi.z + 0.4))
     # the bread board on the fire window's sill (its close-up has a bare sill)
     for o in sc.objects:
         if o.name.split('.')[0] in ('board', 'loaf', 'cheese') and not o.hide_render:
