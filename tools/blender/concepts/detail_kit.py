@@ -383,7 +383,7 @@ def dress_closeup(sc, kind, region, windows_u=(), shutter_paint=None, robot=Fals
           'design' (the tall house: brick, arches of brick, shutters),
           'shop' (shutters only). region bounds which objects are touched."""
     import boat_kit as BK
-    from kit import solid
+    from kit import solid, box
     if not BK.available(): return
     bpy.context.view_layer.update()      # objects the zoom just made need their world matrices
     import window_closeup as WCU
@@ -483,7 +483,27 @@ def dress_closeup(sc, kind, region, windows_u=(), shutter_paint=None, robot=Fals
         for o in objs:
             if base(o) in ('bay_drop', 'bay_finial') and _inside(o, region): o.hide_render = True; print('DRESS hid', o.name)
         # the doors and windows below: painted joinery, like the bay
-        swap_material([o for o in objs if base(o) in ('door', 'transom', 'door_bar', 'frame', 'mull', 'sash', 'casing') and _inside(o, (x0, x1, y0, y1, z0 - 0.9, z1))], joinery)
+        swap_material([o for o in objs if base(o) in ('door', 'frame', 'mull', 'sash', 'casing') and _inside(o, (x0, x1, y0, y1, z0 - 0.9, z1))], joinery)
+        # the door under the bay: its glass becomes a leaded lily panel, lit from the hall
+        import zoom_props as ZP_
+        tex = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'textures', 'lily_transom.png')
+        for o in objs:
+            if base(o) == 'transom' and _inside(o, (x0, x1, y0, y1, z0 - 0.9, z1)):
+                lo, hi = _bbox(o); c = (lo + hi) / 2
+                o.hide_render = True
+                for bar in objs:
+                    if base(bar) == 'door_bar':
+                        bc = sum(_bbox(bar), Vector()) / 2
+                        if (bc - c).length < 0.25: bar.hide_render = True
+                w_, h_ = hi.x - lo.x, hi.z - lo.z
+                bpy.ops.mesh.primitive_plane_add(size=1, location=(c.x, lo.y - 0.003, c.z), rotation=(math.pi / 2, 0, 0))
+                pl = bpy.context.active_object; pl.name = 'dk_lily_glass'; pl.scale = (w_, h_, 1)
+                pl.data.materials.append(ZP_._screen_mat('dk_lily_glass', tex, 1.15))
+                # a thin lead surround so the panel sits in the door
+                lead_ = solid('dk_came', (0.03, 0.028, 0.026), 0.4, metal=0.6)
+                for (dx, dz, sx, sz) in ((0, h_ / 2, w_ + 0.012, 0.012), (0, -h_ / 2, w_ + 0.012, 0.012), (w_ / 2, 0, 0.012, h_), (-w_ / 2, 0, 0.012, h_)):
+                    box('dk_lily_came', Vector((c.x + dx, lo.y - 0.005, c.z + dz)), (sx, 0.008, sz), lead_, bevel=0.002)
+                print('DRESS lily glass in', o.name)
         # the birdcage in the next window: thin bars that read as a thing floating behind the glass
         for o in objs:
             c = sum((_bbox(o)[0], _bbox(o)[1]), Vector()) / 2
