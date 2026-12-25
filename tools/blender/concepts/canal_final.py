@@ -325,13 +325,21 @@ def window(W, u, z, w, h, style, lit=True, shutters=None, balcony=False, flowers
     box('pane', W.P(u, rec, z + h / 2), W.S(w, 0.01, h), gmat if lit else dark_win, bevel=0)
     t = 0.028
     top = h - (w / 2 if style == 'arch' else 0)
-    cols, rows = {'sash': (2, 2), 'arch': (2, 3), 'casement': (3, 3)}[style]
+    cols, rows = {'sash': (2, 2), 'arch': (4, 3), 'casement': (3, 3)}[style]
     for k in range(cols + 1):
         box('mull', W.P(u - w / 2 + k * w / cols, rec + 0.01, z + top / 2), W.S(t, 0.025, top), fr, bevel=0)
     for k in range(rows + 1):
         box('mull', W.P(u, rec + 0.007, z + k * top / rows), W.S(w, 0.019, t), fr, bevel=0)
     if style == 'arch':
-        box('mull', W.P(u, rec + 0.01, z + top + w / 4), W.S(t, 0.025, w / 2), fr, bevel=0)
+        # as in the close-up: a framed arched head and three spokes in the fanlight
+        r_ = w / 2; zc = z + top
+        for k in range(12):
+            a0, a1 = math.pi * k / 12, math.pi * (k + 1) / 12
+            p0 = W.P(u + (r_ - t / 2) * math.cos(a0), rec + 0.01, zc + (r_ - t / 2) * math.sin(a0))
+            p1 = W.P(u + (r_ - t / 2) * math.cos(a1), rec + 0.01, zc + (r_ - t / 2) * math.sin(a1))
+            limb(p0, p1, t / 2, fr)
+        for a in (math.pi / 4, math.pi / 2, 3 * math.pi / 4):
+            limb(W.P(u, rec + 0.01, zc), W.P(u + (r_ - t) * math.cos(a), rec + 0.01, zc + (r_ - t) * math.sin(a)), 0.007, fr)
     # sill and lintel: stone on brick, timber on plaster
     box('sill', W.P(u, 0.05, z - 0.03), W.S(w + 0.12, 0.12, 0.05), quay, bevel=0.008)
     if style != 'arch':
