@@ -774,8 +774,12 @@ export const calendarPlay: Play = (svg, PW) => {
   // an office chair: curved back, seat, gas stem, five-star base on castors
   el('path', { d: 'M 66 300 Q 60 252 70 214 Q 74 206 80 210 Q 72 250 78 298 Z', stroke: 'none' }, room);
   el('path', { d: 'M 76 300 L 128 300 Q 132 300 132 305 L 132 308 L 74 308 Z', stroke: 'none' }, room);
-  el('path', { d: 'M 102 308 L 102 368 M 76 376 L 128 376 M 102 368 L 76 376 M 102 368 L 128 376', fill: 'none', 'stroke-width': 5 }, room);
-  for (const x of [76, 102, 128]) el('circle', { cx: x, cy: 382, r: 4.5, stroke: 'none' }, room);
+  el('path', { d: 'M 102 308 L 102 376 M 74 384 L 130 384 M 102 376 L 74 384 M 102 376 L 130 384', fill: 'none', 'stroke-width': 5 }, room);
+  // castors: forks down from the base, wheels resting on the floor line (396) like the desk's legs
+  for (const x of [74, 102, 130]) {
+    el('path', { d: `M ${x} 384 L ${x} 389`, fill: 'none', 'stroke-width': 3 }, room);
+    el('circle', { cx: x + 2, cy: 391.5, r: 4.5, stroke: 'none' }, room);
+  }
   // a laptop: thin base with a keyboard step, the hinge, the lid tilted back with its screen bezel
   el('path', { d: `M 148 ${DESK} L 148 ${DESK - 3} Q 148 ${DESK - 5} 151 ${DESK - 5} L 200 ${DESK - 5} L 202 ${DESK} Z`, stroke: 'none' }, room);
   el('circle', { cx: 200, cy: DESK - 4, r: 3, stroke: 'none' }, room);

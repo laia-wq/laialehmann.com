@@ -128,7 +128,7 @@ def swap_material(objs, mat):
         o.data.materials.clear(); o.data.materials.append(mat)
 
 
-def louvred_shutter(o, colour, hinge_side, pbr_paint, iron, top_trim=0.0):
+def louvred_shutter(o, colour, hinge_side, pbr_paint, iron, top_trim=0.0, narrow=0.0):
     """Replace a street shutter (a slab plus louvre bars) by joinery seen up
     close: two stiles and three rails framing angled slats in two panels,
     painted (chipped, over timber), with strap hinges and a holdback.
@@ -142,7 +142,12 @@ def louvred_shutter(o, colour, hinge_side, pbr_paint, iron, top_trim=0.0):
     t = Vector((1, 0, 0)) if ax == 0 else Vector((0, 1, 0))
     nrm = Vector((0, -1, 0)) if ax == 0 else Vector((1, 0, 0))   # the faces the street camera sees
     W_, H_, D_ = ext[ax], ext.z, max(ext[1 - ax], 0.012)
-    front = ctr  # slats sit in the middle of the depth
+    front = ctr.copy()  # slats sit in the middle of the depth
+    if narrow > 0:
+        # give up some width on the free (outer) edge, keeping the hinge where it is,
+        # so a strip of wall shows between this shutter and its neighbour (or a pipe)
+        cut = W_ * narrow; W_ -= cut
+        front += t * hinge_side * cut / 2
     out = []
     st = W_ * 0.16; rail = H_ * 0.07
     def bx(name, along, z, w, h, d, rot=0.0, mat=pbr_paint, off=0.0):
@@ -198,6 +203,59 @@ def lead(name):
     l.new(tc.outputs['Object'], dn.inputs['Vector'])
     bp = n.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.4; bp.inputs['Distance'].default_value = 0.003
     l.new(dn.outputs['Fac'], bp.inputs['Height']); l.new(bp.outputs['Normal'], b.inputs['Normal'])
+    return m
+
+
+
+def lime(name, col):
+    """Old lime plaster, kept up: the wall's own colour with soft, broad
+    mottling from repainting, a fine trowelled grain and the odd hairline,
+    and no grime: old and lived-in, not falling apart."""
+    if name in bpy.data.materials: return bpy.data.materials[name]
+    m, n, l, b = node_mat(name)
+    geo = n.new('ShaderNodeNewGeometry')
+    broad = n.new('ShaderNodeTexNoise'); broad.inputs['Scale'].default_value = 1.6; broad.inputs['Detail'].default_value = 3
+    l.new(geo.outputs['Position'], broad.inputs['Vector'])
+    ramp = n.new('ShaderNodeValToRGB'); l.new(broad.outputs['Fac'], ramp.inputs['Fac'])
+    e0, e1 = ramp.color_ramp.elements
+    e0.position = 0.3; e0.color = (col[0] * 0.9, col[1] * 0.9, col[2] * 0.88, 1)
+    e1.position = 0.7; e1.color = (min(1, col[0] * 1.08), min(1, col[1] * 1.08), min(1, col[2] * 1.06), 1)
+    fine = n.new('ShaderNodeTexNoise'); fine.inputs['Scale'].default_value = 40; fine.inputs['Detail'].default_value = 8
+    l.new(geo.outputs['Position'], fine.inputs['Vector'])
+    mix = n.new('ShaderNodeMix'); mix.data_type = 'RGBA'; mix.blend_type = 'OVERLAY'; mix.inputs['Factor'].default_value = 0.12
+    l.new(ramp.outputs['Color'], mix.inputs['A']); l.new(fine.outputs['Color'], mix.inputs['B'])
+    l.new(mix.outputs['Result'], b.inputs['Base Color'])
+    b.inputs['Roughness'].default_value = 0.88
+    grain = n.new('ShaderNodeTexNoise'); grain.inputs['Scale'].default_value = 160; grain.inputs['Detail'].default_value = 6
+    l.new(geo.outputs['Position'], grain.inputs['Vector'])
+    trowel = n.new('ShaderNodeTexNoise'); trowel.inputs['Scale'].default_value = 7; trowel.inputs['Detail'].default_value = 2
+    l.new(geo.outputs['Position'], trowel.inputs['Vector'])
+    h = n.new('ShaderNodeMath'); h.operation = 'MULTIPLY_ADD'; h.inputs[1].default_value = 0.35
+    l.new(trowel.outputs['Fac'], h.inputs[0]); l.new(grain.outputs['Fac'], h.inputs[2])
+    bp = n.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.35; bp.inputs['Distance'].default_value = 0.002
+    l.new(h.outputs['Value'], bp.inputs['Height']); l.new(bp.outputs['Normal'], b.inputs['Normal'])
+    return m
+
+
+def oak(name, col=(0.24, 0.14, 0.07)):
+    """Old oiled oak: long grain with darker late-wood lines, a soft sheen
+    and slightly rounded, worn edges in the bump."""
+    if name in bpy.data.materials: return bpy.data.materials[name]
+    m, n, l, b = node_mat(name)
+    tc = n.new('ShaderNodeTexCoord')
+    mp = n.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (2.0, 30.0, 30.0)
+    l.new(tc.outputs['Object'], mp.inputs['Vector'])
+    wv = n.new('ShaderNodeTexWave'); wv.wave_type = 'BANDS'; wv.inputs['Scale'].default_value = 2.5
+    wv.inputs['Distortion'].default_value = 7; wv.inputs['Detail'].default_value = 6
+    l.new(mp.outputs['Vector'], wv.inputs['Vector'])
+    ramp = n.new('ShaderNodeValToRGB'); l.new(wv.outputs['Fac'], ramp.inputs['Fac'])
+    e0, e1 = ramp.color_ramp.elements
+    e0.position = 0.25; e0.color = (col[0] * 0.6, col[1] * 0.58, col[2] * 0.55, 1)
+    e1.position = 0.8; e1.color = (min(1, col[0] * 1.3), min(1, col[1] * 1.3), min(1, col[2] * 1.3), 1)
+    l.new(ramp.outputs['Color'], b.inputs['Base Color'])
+    b.inputs['Roughness'].default_value = 0.5; b.inputs['Coat Weight'].default_value = 0.25; b.inputs['Coat Roughness'].default_value = 0.35
+    bp = n.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.25; bp.inputs['Distance'].default_value = 0.0015
+    l.new(wv.outputs['Fac'], bp.inputs['Height']); l.new(bp.outputs['Normal'], b.inputs['Normal'])
     return m
 
 
@@ -301,7 +359,7 @@ def brick_arch(c, r, n, t, mats, mortar, seed=0, rings=2):
     return outer
 
 
-def dress_closeup(sc, kind, region, windows_u=(), shutter_paint=None):
+def dress_closeup(sc, kind, region, windows_u=(), shutter_paint=None, robot=False):
     """Swap in real textures (and rebuilt shutters) for one close-up.
     kind: 'community' (the bakery's brick, stone sills and lintels),
           'design' (the tall house: brick, arches of brick, shutters),
@@ -388,15 +446,44 @@ def dress_closeup(sc, kind, region, windows_u=(), shutter_paint=None):
         plaster('B', (0.5, 0.52, 0.42))
         swap_material([o for o in objs if base(o) in ('sill', 'lintel', 'string', 'coping') and _inside(o, region)], stone)
     if kind == 'lilies':
-        plaster('C', (0.55, 0.45, 0.33))
-        swap_material([o for o in objs if base(o) in ('sill', 'string', 'coping', 'bay_sill', 'bay_cornice', 'bay_dentil') and _inside(o, region)], stone)
+        wallc = [o for o in objs if base(o) == 'C']
+        if wallc:
+            swap_material(wallc, lime('dk_lime_C', _base_colour(wallc[0].active_material, (0.55, 0.45, 0.33)))); _flat(wallc)
+        wood = oak('dk_oak_old')
+        # the bay: larger, plainer brick than the tall house's, carried on oak
         bay = [o for o in objs if base(o) in ('bay', 'bay_corbel') and _inside(o, region)]
-        swap_material(bay, BK.pbr('dk_bay_brick', 'red_bricks_04', 0.55, tint=(1.05, 0.95, 0.9), world=True)); _flat(bay)
-        swap_material([o for o in objs if base(o) in ('bay_roof', 'bay_seam', 'bay_finial') and _inside(o, region)], lead('dk_lead'))
-        swap_material([o for o in objs if base(o) in ('bay_post', 'bay_mull') and _inside(o, region)],
-                      WCU.painted_wood('dk_bay_frame', (0.3, 0.12, 0.09)))
-        swap_material([o for o in objs if base(o) == 'lintel' and _inside(o, region)],
-                      BK.pbr('dk_oak', 'weathered_plank_siding', 0.5, tint=(0.75, 0.6, 0.48)))
+        swap_material(bay, BK.pbr('dk_bay_brick', 'brown_brick_02', 1.25, tint=(1.25, 0.95, 0.82), world=True)); _flat(bay)
+        swap_material([o for o in objs if base(o) in ('bay_sill', 'bay_cornice', 'bay_dentil', 'bay_post', 'bay_mull', 'bay_rail', 'lintel') and _inside(o, region)], wood)
+        swap_material([o for o in objs if base(o) in ('bay_roof', 'bay_seam') and _inside(o, region)], lead('dk_lead'))
+        swap_material([o for o in objs if base(o) in ('sill', 'string', 'coping') and _inside(o, region)], stone)
+        # the pendant drops under the bay and the ball on its roof don't belong to this house
+        for o in objs:
+            if base(o) in ('bay_drop', 'bay_finial') and _inside(o, region): o.hide_render = True; print('DRESS hid', o.name)
+        # the doors and windows below: painted joinery, like the bay
+        frame_paint = WCU.painted_wood('dk_lilies_frame', (0.36, 0.2, 0.13))
+        swap_material([o for o in objs if base(o) in ('door', 'transom', 'door_bar', 'frame', 'mull', 'sash', 'casing') and _inside(o, (x0, x1, y0, y1, z0 - 0.9, z1))], frame_paint)
+        # the string course: its top level with the underside of the window sill above it
+        sills = [o for o in objs if base(o) == 'sill' and _inside(o, region)]
+        for st_ in [o for o in objs if base(o) == 'string' and _inside(o, region)]:
+            slo, shi = _bbox(st_)
+            above = [sl for sl in sills if 0 < _bbox(sl)[0].z - shi.z < 0.35]
+            if above:
+                dz = min(_bbox(sl)[0].z for sl in above) - shi.z
+                st_.location.z += dz; print('DRESS raised', st_.name, round(dz, 3))
+        # ivy sitting in a ball on the bay roof: let it hang down the wall beside the bay instead
+        clump = [o for o in sc.objects if base(o) == 'leaf' and not o.hide_render and 3.0 < o.location.x < 3.95 and o.location.y < 0.35 and o.location.z > 2.35]
+        if clump:
+            for o in clump: o.hide_render = True
+            import kit as K
+            K.R.seed(11)
+            K.hanging_ivy((3.08, 0.17, 2.62), (0, -1, 0), 0.22, 0.75, 7, 'ivy_d', (0.12, 0.24, 0.07))
+            K.ivy_patch((3.25, 0.17, 2.47), (0, -1, 0), 0.45, 0.2, 160, 'ivy_d', (0.12, 0.24, 0.07), droop=1.0)
+            print('DRESS ivy rehung', len(clump))
+    if kind == 'watif':
+        # replaces the earlier plaster: kept-up lime, warm and even
+        swap_material([o for o in objs if base(o) == 'B'], lime('dk_lime_B', _base_colour(bpy.data.materials.get('dk_plaster_B') and [o for o in objs if base(o) == 'B'][0].active_material, (0.5, 0.52, 0.42))))
+    x0, x1, y0, y1, z0, z1 = region
+    pipes = [o for o in objs if base(o) in ('drain', 'drain_head') and x0 - 0.3 < _bbox(o)[0].x < x1 + 0.3 and y0 - 0.3 < _bbox(o)[0].y < y1 + 0.3]
     if kind in ('design', 'shop', 'swarm', 'watif', 'lilies'):
         shutters = [o for o in objs if base(o) == 'shutter' and _inside(o, region)]
         louvres = [o for o in objs if base(o) == 'louvre']
@@ -408,10 +495,34 @@ def dress_closeup(sc, kind, region, windows_u=(), shutter_paint=None):
             hinge = 1 if wu > along else -1
             col = shutter_paint or _base_colour(o.active_material)
             paint = WCU.painted_wood('dk_shutter_%.2f%.2f%.2f' % col, col)
-            louvred_shutter(o, col, hinge, paint, iron, top_trim=0.045 if kind == 'design' else 0.0)
+            W0 = (hi - lo)[ax]
+            narrow = {'watif': 0.16, 'design': 0.06}.get(kind, 0.0) if not robot else 0.14
+            # a down pipe running over the free edge: give it room
+            for pp in pipes:
+                plo, phi = _bbox(pp)
+                if phi.z < lo.z or plo.z > hi.z: continue
+                pa, pb = (plo.x, phi.x) if ax == 0 else (plo.y, phi.y)
+                sa, sb = (lo.x, hi.x) if ax == 0 else (lo.y, hi.y)
+                if pb < sa - 0.03 or pa > sb + 0.03: continue
+                need = (sb - (pa - 0.035)) if hinge < 0 else ((pb + 0.035) - sa)
+                if 0 < need < W0 * 0.45: narrow = max(narrow, need / W0); print('DRESS shutter clears pipe', o.name, round(need, 3))
+            louvred_shutter(o, col, hinge, paint, iron, top_trim=0.045 if kind == 'design' else 0.0, narrow=narrow)
             o.hide_render = True
             for lv in louvres:
                 llo, lhi = _bbox(lv); lc = (llo + lhi) / 2
                 if lo.x - 0.01 < lc.x < hi.x + 0.01 and lo.y - 0.01 < lc.y < hi.y + 0.01 and lo.z - 0.01 < lc.z < hi.z + 0.01:
                     lv.hide_render = True
+    # down pipes up close: held off the wall on iron clips, so they read as pipes, not wall
+    for pp in pipes:
+        if base(pp) != 'drain': continue
+        plo, phi = _bbox(pp); c = (plo + phi) / 2; r = (phi.x - plo.x) / 2
+        swap_material([pp], solid('dk_pipe', (0.16, 0.13, 0.11), 0.5, metal=0.6))
+        z = max(plo.z, z0 - 0.5) + 0.25
+        while z < min(phi.z, z1 + 0.5):
+            from kit import box as _box, cyl as _cyl
+            _cyl('dk_pipe_band', (c.x, c.y, z), r + 0.004, 0.018, iron, verts=16)
+            # the strap back to the wall (the wall lies behind the pipe, away from the camera)
+            wall_dir = Vector((0, 1, 0)) if (phi.x - plo.x) > 0 and abs(c.y) < 2.0 else Vector((0, 1, 0))
+            _box('dk_pipe_clip', (c.x, c.y + r + 0.012, z), (0.012, 0.026, 0.012), iron, bevel=0.002)
+            z += 0.45
     print('DRESSED', kind)
