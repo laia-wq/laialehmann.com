@@ -244,11 +244,13 @@ def dress_closeup(sc, kind, region, windows_u=(), shutter_paint=None):
     if kind == 'community':
         swap_material([o for o in objs if base(o) == 'D'], BK.pbr('dk_brick_bakery', 'medieval_red_brick', 0.9, tint=(1.45, 1.22, 0.98)))
         swap_material([o for o in objs if base(o) in ('sill', 'lintel', 'string', 'coping') and _inside(o, region)], stone)
+        # the graffiti tag half hidden behind the sill (a text curve, not a mesh)
+        for o in sc.objects:
+            if base(o) == 'tag' and not o.hide_render and _inside(o, region): print('DRESS hid', o.name); o.hide_render = True
         # loose bits hanging under the sills (leftovers from the street's window clutter)
         for o in objs:
             if base(o) in ('D', 'sill', 'lintel', 'string', 'coping', 'wposter') or o.name.startswith('zp_'): continue
             lo, hi = _bbox(o); c = (lo + hi) / 2
-            if base(o) == 'tag' and _inside(o, region): print('DRESS hid', o.name); o.hide_render = True; continue
             if -2.95 < c.x < -2.55 and -2.75 < c.y < -1.15 and 0.3 < c.z < 0.53 and max(hi - lo) < 0.15:
                 print('DRESS hid', o.name); o.hide_render = True
     if kind == 'design':

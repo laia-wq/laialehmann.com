@@ -330,9 +330,8 @@ def soup_bowl(p, yaw):
     for k in range(12):
         a_ = k * 0.62; rr = 0.003 + k * 0.0016
         sphere('zp_cream', mid + Vector((rr * math.cos(a_), rr * math.sin(a_), 0.0004)), 0.0026, cream, 8, (1.3, 1.3, 0.15))
-    # the spoon: its bowl in the soup, the handle up over the rim toward the room's right
-    BK.place('wooden_spoon', 'zp_spoon', _M(mid + R @ Vector((0.012, 0.004, 0.0)), yaw - 1.2, Matrix.Rotation(-0.42, 4, 'X')),
-             size=(None, 0.1, None), anchor='centre')
+    # the spoon lies flat on the stone beside the bowl, ready to use
+    BK.place('wooden_spoon', 'zp_spoon', _M(P(0.088, -0.03, 0.0005), yaw + 0.75), size=(None, 0.1, None))
     # a bread roll on the cloth
     BK.place('hamburger_buns', 'zp_bread', _M(P(-0.048, 0.008, 0.0055), yaw + 0.5), size=(0.05, None, None), pick=lambda nm: nm.endswith('_01'))
     return mid
