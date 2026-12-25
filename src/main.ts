@@ -187,8 +187,10 @@ async function bootScene() {
     .observe(windowView.el, { attributes: true, attributeFilter: ['class'] });
   windowView.streetView = (v) => scene.setView(v);
   // a full page covers the street: hide its chrome and stop drawing it
-  const syncPaused = () => { scene.paused = pages.isOpen || windowView.el.classList.contains('is-there'); };
-  pages.onChange = (open) => { app.classList.toggle('is-paging', open); syncPaused(); };
+  // the page's own open/closed signal (isOpen stays true while it fades out, which left the street paused)
+  let paging = pages.isOpen;
+  const syncPaused = () => { scene.paused = paging || windowView.el.classList.contains('is-there'); };
+  pages.onChange = (open) => { paging = open; app.classList.toggle('is-paging', open); syncPaused(); };
   pages.onLook = (w) => setTimeout(() => openZoom(w), 330);
   if (pages.isOpen) { app.classList.add('is-paging'); syncPaused(); }
   // fetch the window's zoom frames once the street has settled, so a click moves at once
