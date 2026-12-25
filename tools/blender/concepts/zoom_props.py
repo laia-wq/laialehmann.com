@@ -32,7 +32,7 @@ ZOOMS = {
     # the bakery's canal side, two windows: North Vancouver (soup) and the WUSA committee
     'community': {'glass': [(-2.93, -2.42, 0.83), (-2.93, -1.47, 0.83)], 'prop_scale': 1.55, 'W0': 2.2, 'W1': 2.05, 'elev': 0.22,
                   'teams': ['community', 'wusa'],
-                  'hide_box': [(-3.0, -2.2, -1.75, -0.4, 0.0, 1.7)], 'hide_keep': ('wposter',)},   # the bike that hid the WUSA window (the poster now sits between the windows)   # the bakery's canal side: open water in front
+                  },   # the bike now leans clear of the WUSA window, so the zoom shows what falls in frame   # the bike that hid the WUSA window (the poster now sits between the windows)   # the bakery's canal side: open water in front
     # the blue-shuttered house, middle floor, the window under the wall lamp: the pipe robots
     'swarm':     {'glass': [(4.57, 2.51, 1.95)], 'prop_scale': 1.6, 'W0': 1.55, 'W1': 1.25, 'elev': 0.12, 'teams': ['pipe-swarm']},
 }
@@ -414,7 +414,9 @@ def soup_pot(p, yaw):
     glaze = solid('zp_glaze', (0.16, 0.3, 0.42), 0.18, coat=0.6)
     inside = solid('zp_glaze_in', (0.88, 0.84, 0.76), 0.2, coat=0.6)
     soup = solid('zp_soup2', (0.7, 0.16, 0.04), 0.4)
-    cream = solid('zp_cream', (0.95, 0.9, 0.8), 0.3)
+    # cream stirred in: a soft pinkish swirl, mostly sunk, its edges fading into the soup
+    cream = solid('zp_cream2', (0.86, 0.6, 0.45), 0.4)
+    halo = solid('zp_cream_halo', (0.76, 0.32, 0.14), 0.38)
     cloth = varied('zp_cloth', (0.78, 0.2, 0.16), 0.05, 0.9, bump=0.5, bump_scale=600)
     bread = varied('zp_bread', (0.72, 0.46, 0.2), 0.12, 0.8, bump=1.0, bump_scale=120)
     crumb = varied('zp_crumb', (0.92, 0.84, 0.66), 0.06, 0.9, bump=1.0, bump_scale=400)
@@ -533,7 +535,9 @@ def soup_bowl(p, yaw):
     soup = varied('zp_soup3', (0.62, 0.13, 0.03), 0.06, 0.35, bump=0.25, bump_scale=200)
     soup.node_tree.nodes['Principled BSDF'].inputs['Subsurface Weight'].default_value = 0.15
     me.materials.append(soup); link(bpy.data.objects.new('zp_soup', me))
-    cream = solid('zp_cream', (0.95, 0.9, 0.8), 0.3)
+    # cream stirred in: a soft pinkish swirl, mostly sunk, its edges fading into the soup
+    cream = solid('zp_cream2', (0.86, 0.6, 0.45), 0.4)
+    halo = solid('zp_cream_halo', (0.76, 0.32, 0.14), 0.38)
     # a swirl of cream: one continuous spiral, half sunk into the soup
     import random as _r
     rg = _r.Random(7)
@@ -541,13 +545,13 @@ def soup_bowl(p, yaw):
     for k in range(30):
         rad = 0.002 + k * 0.00062 + rg.uniform(-0.0004, 0.0004)
         ang += 0.36 + rg.uniform(-0.06, 0.06)
-        pts.append(mid + Vector((rad * math.cos(ang), rad * math.sin(ang), 0.0002)))
+        pts.append(mid + Vector((rad * math.cos(ang), rad * math.sin(ang), -0.0003)))
     for k, (q0, q1) in enumerate(zip(pts, pts[1:])):
-        wdt = 0.0016 * (1 - k / 34) + 0.0005
-        limb(q0, q1, wdt, cream)
-        sphere('zp_cream', q1, wdt * 1.05, cream, 8, (1, 1, 0.45))
+        wdt = 0.0011 * (1 - k / 34) + 0.0004
+        sphere('zp_cream_halo', q1, wdt * 2.4, halo, 10, (1, 1, 0.12))       # the blended edge
+        sphere('zp_cream', q1, wdt * 1.1, cream, 10, (1, 1, 0.18))
     # the spoon lies flat on the stone beside the bowl, ready to use
-    carved_spoon(P(0.082, -0.034, 0.0), yaw + 2.5)
+    carved_spoon(P(0.118, 0.02, 0.0), yaw + 0.12)     # beside the bowl, lying along the sill, set back from its edge
     # a bread roll on the cloth
     BK.place('hamburger_buns', 'zp_bread', _M(P(-0.048, 0.008, 0.0055), yaw + 0.5), size=(0.05, None, None), pick=lambda nm: nm.endswith('_01'))
     return mid

@@ -392,11 +392,10 @@ def design_windows(sc, street_cam, G):
             box('dw_bar', (cx, yb - 0.006, (z0 + 0.05 + zs) / 2), (bar, 0.016, zs - z0 - 0.05), paint, bevel=0.002)
             for f in (1 / 3, 2 / 3):
                 box('dw_bar', (cx, yb - 0.006, z0 + 0.05 + (zs - z0 - 0.05) * f), (gw, 0.016, bar), paint, bevel=0.002)
-        # the casement handle: a brass espagnolette on the meeting stile, a
+        # an ordinary casement handle on the meeting stile: a small brass
         # backplate screwed to the wood and a lever turned down against it
         brass = G['brass_d'] if 'brass_d' in G else paint
         hz = (z0 + 0.05 + zs) / 2
-        box('dw_espag_rod', (u, yb - 0.0235, hz), (0.006, 0.003, zs - z0 - 0.16), brass, bevel=0.001)
         box('dw_handle_plate', (u, yb - 0.025, hz), (0.016, 0.004, 0.056), brass, bevel=0.0015)
         cyl('dw_handle_boss', (u, yb - 0.03, hz + 0.014), 0.0055, 0.008, brass, verts=14, rot=(math.pi / 2, 0, 0))
         lv = box('dw_handle_lever', (u + 0.002, yb - 0.034, hz - 0.004), (0.007, 0.006, 0.042), brass, bevel=0.0025)

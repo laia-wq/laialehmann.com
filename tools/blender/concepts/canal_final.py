@@ -2044,16 +2044,106 @@ def wheelie_bin(at, yaw, colour, lid_open=0.0):
         b_ = box('bin_foot', Pb(sg * 0.06, -D_ / 2 + 0.03, 0.015), (0.03, 0.03, 0.03), plastic, bevel=0.004); b_.rotation_euler = E_()
     return Pb
 
-def rubbish_bag(at, r, yaw=0.0):
-    bagm = solid('bin_bag', (0.02, 0.022, 0.025), 0.28)
-    c = Vector(at)
-    sphere('bin_bag', tuple(c + Vector((0, 0, r * 0.8))), r, bagm, 16, (1.05, 0.95, 0.85))
-    sphere('bin_bag', tuple(c + Vector((r * 0.25, -r * 0.15, r * 0.45))), r * 0.7, bagm, 14, (1, 1, 0.8))
-    neck = c + Vector((0, 0, r * 1.62))
-    cyl('bin_bag_neck', tuple(neck), r * 0.16, r * 0.3, bagm, verts=10, r2=r * 0.08)
-    for sg in (-1, 1):   # the tied ears
-        e_ = sphere('bin_bag_ear', tuple(neck + Vector((sg * r * 0.18, 0, r * 0.2))), r * 0.12, bagm, 10, (1.6, 0.6, 0.9))
-        e_.rotation_euler = (0, sg * 0.6, yaw)
+def _bag_mat():
+    """Old black bin-bag plastic: matte, scuffed grey where it's stretched, dusty at the bottom."""
+    if 'bin_bag2' in bpy.data.materials: return bpy.data.materials['bin_bag2']
+    m, n, l, b = node_mat('bin_bag2')
+    tc = n.new('ShaderNodeTexCoord')
+    nz = n.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 40; nz.inputs['Detail'].default_value = 6
+    l.new(tc.outputs['Object'], nz.inputs['Vector'])
+    ramp = n.new('ShaderNodeValToRGB'); l.new(nz.outputs['Fac'], ramp.inputs['Fac'])
+    e0, e1 = ramp.color_ramp.elements
+    e0.position = 0.45; e0.color = (0.018, 0.019, 0.02, 1); e1.position = 0.75; e1.color = (0.07, 0.068, 0.062, 1)
+    # dust and grime collecting low down
+    sep = n.new('ShaderNodeSeparateXYZ'); l.new(tc.outputs['Object'], sep.inputs['Vector'])
+    mr = n.new('ShaderNodeMapRange'); mr.inputs['From Min'].default_value = 0.06; mr.inputs['From Max'].default_value = 0.0
+    l.new(sep.outputs['Z'], mr.inputs['Value'])
+    mix = n.new('ShaderNodeMixRGB'); mix.inputs['Color2'].default_value = (0.13, 0.11, 0.085, 1)
+    l.new(mr.outputs['Result'], mix.inputs['Fac']); l.new(ramp.outputs['Color'], mix.inputs['Color1'])
+    l.new(mix.outputs['Color'], b.inputs['Base Color'])
+    rr = n.new('ShaderNodeMapRange'); rr.inputs['To Min'].default_value = 0.55; rr.inputs['To Max'].default_value = 0.85
+    l.new(nz.outputs['Fac'], rr.inputs['Value']); l.new(rr.outputs['Result'], b.inputs['Roughness'])
+    b.inputs['Specular IOR Level'].default_value = 0.3
+    wr = n.new('ShaderNodeTexVoronoi'); wr.inputs['Scale'].default_value = 90
+    l.new(tc.outputs['Object'], wr.inputs['Vector'])
+    bp = n.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.35; bp.inputs['Distance'].default_value = 0.002
+    l.new(wr.outputs['Distance'], bp.inputs['Height']); l.new(bp.outputs['Normal'], b.inputs['Normal'])
+    return m
+
+def _sack(name, at, R, H, yaw, open_top, seed):
+    """A bin bag as a lofted sack: flat-ish bottom, a full lumpy belly, and either a
+    gathered tied neck or an open, slumped rim. Returns the object and the rim centre."""
+    import bmesh as _bm
+    rnd = random.Random(seed)
+    bm = _bm.new(); N = 30; K = 22
+    lumps = [(rnd.uniform(0, 2 * math.pi), rnd.uniform(0.15, 0.85), rnd.uniform(0.06, 0.14)) for _ in range(6)]
+    rings = []
+    for k in range(K + 1):
+        t = k / K
+        if open_top:
+            prof = 0.62 + 0.5 * math.sin(math.pi * min(1, t * 1.05)) ** 0.7 + 0.25 * max(0, t - 0.8) / 0.2   # wide belly, rim rolled open
+        else:
+            prof = (0.62 + 0.5 * math.sin(math.pi * min(1, t / 0.8)) ** 0.7) if t < 0.8 else 0.62 * (1 - (t - 0.8) / 0.2) * 0.55 + 0.06
+        ring = []
+        for i in range(N):
+            a = i / N * 2 * math.pi
+            rr = prof
+            for (la, lt, amp) in lumps:
+                da = math.atan2(math.sin(a - la), math.cos(a - la))
+                rr += amp * math.exp(-(da / 0.6) ** 2 - ((t - lt) / 0.18) ** 2)
+            rr += 0.03 * math.sin(a * 7 + t * 9) * math.sin(t * math.pi)
+            z = t * H
+            if open_top and k == K:      # a floppy, uneven rim, folded out in places
+                z -= H * (0.12 + 0.08 * math.sin(a * 3 + 1.3)); rr += 0.18 * max(0, math.sin(a * 2 + 0.5)) + 0.1
+            ring.append(bm.verts.new((math.cos(a) * rr * R * 1.06, math.sin(a) * rr * R * 0.94, z)))
+        rings.append(ring)
+    for k in range(K):
+        for i in range(N):
+            bm.faces.new((rings[k][i], rings[k][(i + 1) % N], rings[k + 1][(i + 1) % N], rings[k + 1][i]))
+    bm.faces.new(rings[0][::-1])
+    # settle the bottom: pull it flat onto the ground
+    for v in rings[0] + rings[1]: v.co.z = 0.0 if v in rings[0] else min(v.co.z, H * 0.02)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    for f in me.polygons: f.use_smooth = True
+    me.materials.append(_bag_mat())
+    o = link(bpy.data.objects.new(name, me)); o.location = Vector(at); o.rotation_euler = (0, 0, yaw)
+    sol = o.modifiers.new('thick', 'SOLIDIFY'); sol.thickness = 0.0025; sol.offset = 1
+    o.modifiers.new('smooth', 'SUBSURF').levels = 1
+    return o, Vector(at) + Vector((0, 0, H))
+
+def rubbish_bag(at, r, yaw=0.0, tall=2.1):
+    """A small full bin bag, tied: two ears flopped over a twisted neck."""
+    o, top = _sack('bin_bag', at, r, r * tall, yaw, False, int(at[0] * 997))
+    bagm = _bag_mat()
+    cyl('bin_bag_neck', tuple(top + Vector((0, 0, r * 0.08))), r * 0.07, r * 0.2, bagm, verts=10, r2=r * 0.04)
+    for sg in (-1, 1):
+        e_ = sphere('bin_bag_ear', tuple(top + Vector((sg * r * 0.15, 0, r * 0.2))), r * 0.12, bagm, 10, (1.7, 0.5, 0.8))
+        e_.rotation_euler = (0.3, sg * 0.9, yaw)
+
+def open_rubbish_bag(at, r, yaw=0.0):
+    """A big bin bag left open on a step, rubbish showing at the top: a takeaway box,
+    crumpled paper, a bottle neck, a drink can."""
+    H = r * 1.55
+    o, top = _sack('bin_bag_open', at, r, H, yaw, True, int(at[0] * 991))
+    R_ = Matrix.Rotation(yaw, 3, 'Z'); Q = lambda x, y, z: Vector(at) + R_ @ Vector((x, y, z))
+    E = lambda rx, ry, rz: (R_ @ Matrix.Rotation(rz, 3, 'Z') @ Matrix.Rotation(ry, 3, 'Y') @ Matrix.Rotation(rx, 3, 'X')).to_euler()
+    zt = H * 0.8
+    # a mound of rubbish filling the bag to just under the rim
+    sphere('bin_fill', tuple(Q(0, 0, zt - r * 0.35)), r * 0.82, _bag_mat(), 16, (1.1, 0.95, 0.5))
+    paper = varied('bin_paper', (0.78, 0.76, 0.7), 0.08, 0.9, bump=0.9, bump_scale=300)
+    news = varied('bin_news', (0.6, 0.58, 0.54), 0.1, 0.9, bump=0.9, bump_scale=300)
+    for k, (x, y, s_, m) in enumerate(((-0.4, 0.25, 0.36, paper), (0.38, -0.3, 0.32, news), (0.0, 0.48, 0.28, paper), (-0.15, -0.45, 0.3, news), (0.5, 0.25, 0.26, paper))):
+        c_ = ico('bin_crumple', tuple(Q(x * r, y * r, zt + r * 0.02)), r * s_, m) if 'ico' in globals() else sphere('bin_crumple', tuple(Q(x * r, y * r, zt + r * 0.02)), r * s_, m, 6, (1, 0.9, 0.8))
+    # a takeaway box, lid half open
+    card = varied('bin_card2', (0.85, 0.82, 0.76), 0.06, 0.85)   # a white takeaway box
+    b_ = box('bin_takeaway', Q(0.1 * r, 0.02 * r, zt + r * 0.08), (r * 0.85, r * 0.65, r * 0.32), card, bevel=0.002); b_.rotation_euler = E(0.25, -0.15, 0.4)
+    b_ = box('bin_takeaway_lid', Q(0.12 * r, 0.32 * r, zt + r * 0.36), (r * 0.7, r * 0.04, r * 0.5), card, bevel=0.002); b_.rotation_euler = E(-0.5, -0.15, 0.4)
+    # a green bottle leaning out, a crushed can
+    glass = solid('bin_bottle', (0.06, 0.18, 0.08), 0.15)
+    bt = cyl('bin_bottle', tuple(Q(-0.42 * r, -0.05 * r, zt + r * 0.3)), r * 0.13, r * 0.6, glass, verts=12); bt.rotation_euler = E(0, -0.6, 0.2)
+    nk = cyl('bin_bottle_neck', tuple(Q(-0.62 * r, -0.03 * r, zt + r * 0.62)), r * 0.05, r * 0.28, glass, verts=10); nk.rotation_euler = E(0, -0.6, 0.2)
+    can = solid('bin_can', (0.6, 0.08, 0.06), 0.3, metal=0.8)
+    cn = cyl('bin_can', tuple(Q(0.4 * r, 0.3 * r, zt + r * 0.1)), r * 0.1, r * 0.22, can, verts=12); cn.rotation_euler = E(1.2, 0.3, 0.8); cn.scale = (1, 0.7, 1)
 
 def cardboard_box(at, size, yaw, open_flaps=False):
     R_ = Matrix.Rotation(yaw, 3, 'Z'); Pb = lambda x, y, z: Vector(at) + R_ @ Vector((x, y, z))
@@ -2082,12 +2172,10 @@ g0 = 0.26                  # the pavement under B
 cardboard_box((1.36, 2.12, g0), (0.24, 0.16, 0.2), 0.05)                   # taped shut
 cardboard_box((1.36, 2.12, g0 + 0.2), (0.17, 0.12, 0.11), -0.12)           # a smaller one stacked on it
 cardboard_box((1.66, 2.13, g0), (0.2, 0.14, 0.15), -0.08, open_flaps=True)  # open, flaps out
-rubbish_bag((1.16, 1.98, g0), 0.085, -0.3)
-rubbish_bag((1.52, 1.93, g0), 0.1, 0.4)
-rubbish_bag((1.87, 2.02, g0), 0.09, 0.9)
-rubbish_bag((1.71, 1.92, g0), 0.065, -0.6)
+rubbish_bag((1.66, 2.13, g0 + 0.005), 0.046, 0.3, tall=3.3)          # a small tied bag dropped in the open box
+open_rubbish_bag((0.82, 2.1, 0.36), 0.11, 0.5)            # a big open bag on the doorstep
 # an old town bike leaning on the bakery's canal side, baguettes in the basket
-_b = set(bpy.data.objects.keys()); EX.bicycle((-2.615, -1.0, 0.341), math.pi / 2, -0.12, iron); GROUPS_NEW = {'bike': set(bpy.data.objects.keys()) - _b}
+_b = set(bpy.data.objects.keys()); EX.bicycle((-2.615, -0.8, 0.341), math.pi / 2, -0.12, iron); GROUPS_NEW = {'bike': set(bpy.data.objects.keys()) - _b}
 # washing strung low across from the bakery to the tall house
 _b = set(bpy.data.objects.keys())
 # long banners on poles off the walls
@@ -2433,8 +2521,11 @@ if not WEB_ONLY and not os.environ.get('OFF_ONLY'):
     render(sc, OUT, SAMPLES)
 if os.environ.get('CROPS'):
     # close-up test crops (full resolution) of the newest details
-    for nm, (c, r) in {'bike': ((-2.7, -1.0, 0.7), 0.7), 'bin': ((-4.1, -3.1, 0.5), 0.6), 'wash': ((-2.65, 0.5, 2.0), 0.9),
-                       'boat': ((5.45, 1.7, 0.2), 0.7), 'owl': (tuple(EX.OWL['head']), 0.3)}.items():
+    _cs = {'bike': ((-2.7, -1.0, 0.7), 0.7), 'bin': ((-4.1, -3.1, 0.5), 0.6), 'wash': ((-2.65, 0.5, 2.0), 0.9),
+           'boat': ((5.45, 1.7, 0.2), 0.7), 'owl': (tuple(EX.OWL['head']), 0.3)}
+    if os.environ.get('CROP_SPEC'):   # name:x,y,z,r;...
+        _cs = {q.split(':')[0]: (tuple(float(v) for v in q.split(':')[1].split(',')[:3]), float(q.split(':')[1].split(',')[3])) for q in os.environ['CROP_SPEC'].split(';')}
+    for nm, (c, r) in _cs.items():
         c = Vector(c)
         EX.render_crop(sc, os.path.join(os.environ['CROPS'], nm + '.png'), EX.crop_border(sc, cam, [c + Vector((dx, dy, dz)) for dx in (-r, r) for dy in (-r, r) for dz in (-r, r)]), SAMPLES)
 EXTRAS = os.environ.get('EXTRAS_OUT', '')
