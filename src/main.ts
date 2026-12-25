@@ -5,7 +5,7 @@ import './styles.css';
 import { person, projects } from './content/projects';
 import { Panel, projectBody } from './ui/panel';
 import { Pages } from './ui/pages';
-import { drawSignature } from './ui/signature';
+import { drawSignature, rewriteSignature } from './ui/signature';
 import { RoomView } from './ui/room';
 import { WindowView, zoomAt, loadZoomIndex, quadsFor, type WindowSpec } from './ui/windowview';
 
@@ -137,6 +137,8 @@ async function bootScene() {
   const sigWidth = () => Math.min(320, Math.max(190, innerWidth * 0.2));
   drawSignature(sigCanvas, { color: '#efe3cf', animate: firstVisit && !matchMedia('(prefers-reduced-motion: reduce)').matches, width: sigWidth() });
   addEventListener('resize', () => drawSignature(sigCanvas, { color: '#efe3cf', animate: false, width: sigWidth() }));
+  // hovering the name writes it out again (it isn't a link: clicking does nothing)
+  (sigCanvas.closest('.sig') as HTMLElement | null)?.addEventListener('pointerenter', () => rewriteSignature(sigCanvas, { color: '#efe3cf', width: sigWidth() }));
   const { CanalScene } = await import('./canal/scene');
   stage.addEventListener('pointermove', (e) => { label.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 12}px)`; });
   // windows you can look into: found by where the pointer is on the street image

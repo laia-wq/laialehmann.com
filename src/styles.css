@@ -438,7 +438,7 @@ html[data-mode='scene'] { --cream: #efe3cf; --cream-dim: rgba(239, 227, 207, 0.6
 
 /* the signature */
 .sig {
-  pointer-events: none; position: relative; display: inline-flex; align-items: baseline;
+  pointer-events: auto; cursor: default; position: relative; display: inline-flex; align-items: baseline;
   font-family: 'Monsieur La Doulaise', cursive; font-size: clamp(30px, 3.4vw, 46px); line-height: 1;
   color: var(--cream); text-decoration: none; white-space: nowrap;
   transform: rotate(-5deg); transform-origin: left bottom;
