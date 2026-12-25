@@ -340,8 +340,11 @@ def window(W, u, z, w, h, style, lit=True, shutters=None, balcony=False, flowers
     else:
         for k in range(9):  # brick voussoirs round the arch
             a = math.pi * k / 8
-            box('voussoir', W.P(u + math.cos(a) * (w / 2 + 0.05), 0.02, z + top + math.sin(a) * (w / 2 + 0.05)), W.S(0.06, 0.05, 0.12),
-                varied('voussoir', (0.42, 0.24, 0.17), 0.12, 0.85), bevel=0.005).rotation_euler.rotate_axis('Y' if W.axis == 'y' else 'X', -(a - math.pi / 2) if W.axis == 'y' else (a - math.pi / 2))
+            vo = box('voussoir', W.P(u + math.cos(a) * (w / 2 + 0.05), 0.02, z + top + math.sin(a) * (w / 2 + 0.05)), W.S(0.06, 0.05, 0.12),
+                varied('voussoir', (0.42, 0.24, 0.17), 0.12, 0.85), bevel=0.005)
+            vo.rotation_euler.rotate_axis('Y' if W.axis == 'y' else 'X', -(a - math.pi / 2) if W.axis == 'y' else (a - math.pi / 2))
+            # where the arch is, so a close-up can rebuild it brick by brick
+            vo['arch'] = [*W.P(u, 0.0, z + top), w / 2, *W.n, *W.t]
     if shutters:
         for sg in (-1, 1):
             b = box('shutter', W.P(u + sg * (w * 0.75 + 0.02), 0.03, z + top / 2), W.S(w / 2, 0.03, top), shutters, bevel=0.005)
@@ -1823,12 +1826,13 @@ A, topA, AF, AS = building('A', -4.6, -2.3, 1.25, 3.95, 0.28, 4, 1.15, oldbrick,
 B, topB, BF, BS = building('B', -0.95, 2.15, 2.25, 4.05, 0.28, 3, 1.2, plaster_g, 'sash', 4, 2, 0.65, varied('sh_red', (0.35, 0.14, 0.12), 0.1, 0.6), shop=0)
 C, topC, CF, CS = building('C', 3.1, 4.65, 0.2, 3.9, 0.28, 3, 1.1, plaster_o, 'mixed', 2, 4, 0.7, varied('sh_blue', (0.18, 0.22, 0.3), 0.1, 0.6))
 D, topD, DF, DS = building('D', -4.6, -2.85, -2.9, -0.05, 0.28, 3, 1.05, oldbrick2, 'casement', 2, 3, 0.65, None, shop=0)
-gable_roof('roofA', -3.45, 2.6, 2.3, 2.7, topA + 0.1, 1.2, slate, over=0.15)
+import roof_tiles as RT
+RT.tiled_gable('roofA', -3.45, 2.6, 2.3, 2.7, topA + 0.1, 1.2, 'slate', over=0.15, seed=1)
 gable_end(-2.3, 1.25, 3.95, topA + 0.1, 1.2, oldbrick, 'sun')
-gable_roof('roofD', -3.72, -1.47, 1.75, 2.85, topD + 0.1, 0.75, tile_mat('rt_old', (0.42, 0.22, 0.15)), over=0.15)
+RT.tiled_gable('roofD', -3.72, -1.47, 1.75, 2.85, topD + 0.1, 0.75, 'barrel', over=0.15, seed=2)
 gable_end(-2.85, -2.9, -0.05, topD + 0.1, 0.75, oldbrick2, 'lunette')
 # C's roof: ridge along y — build as gable on a rotated footprint by swapping: use a mansard-ish hip of boxes
-gable_roof('roofC', 3.875, 2.05, 1.55, 3.7, topC + 0.1, 0.9, slate, over=0.15)
+RT.tiled_gable('roofC', 3.875, 2.05, 1.55, 3.7, topC + 0.1, 0.9, 'beaver', over=0.15, seed=3)
 _b = set(bpy.data.objects.keys()); timbered_gable(4.65, 0.2, 3.9, topC, topC + 0.1, 0.9, plaster_o); GROUPS_EXTRA['gableC'] = set(bpy.data.objects.keys()) - _b
 VENTS = []   # every opening smoke leaves a chimney by: (world point, radius, kind) for the browser
 
@@ -2137,7 +2141,7 @@ if os.environ.get('CHECK'):
     def bb(o):
         cs = [o.matrix_world @ Vector(c) for c in o.bound_box]
         return Vector([min(c[i] for c in cs) for i in range(3)]), Vector([max(c[i] for c in cs) for i in range(3)])
-    ignore = ('quay', 'canal', 'canal_bed', 'cobble', 'kerb', 'roofC', 'C', 'D', 'gable')
+    ignore = ('quay', 'canal', 'canal_bed', 'cobble', 'kerb', 'roofC', 'C', 'D', 'gable', 'rooftile')
     for g, names in GROUPS_NEW.items():
         objs = [bpy.data.objects[n] for n in names if n in bpy.data.objects and bpy.data.objects[n].type == 'MESH' and not bpy.data.objects[n].hide_render]
         if not objs: continue

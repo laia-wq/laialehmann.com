@@ -20,11 +20,13 @@ def available():
     return bool(PH) and os.path.isdir(os.path.join(PH, 'models'))
 
 
-def pbr(name, asset, tile, tint=None, rot90=False, rough_mul=1.0, normal=1.0, bump_disp=0.0):
+def pbr(name, asset, tile, tint=None, rot90=False, rough_mul=1.0, normal=1.0, bump_disp=0.0, world=False):
     """An image-textured material from a Poly Haven texture set, box-projected
     on object coordinates (our meshes are built in real units), so it needs no
-    UVs. `tile` is how many scene units one repeat of the texture covers."""
-    key = (name, asset, tile, tint, rot90)
+    UVs. `tile` is how many scene units one repeat of the texture covers.
+    world=True projects in world space instead, for walls built from scaled
+    or rotated pieces, whose object space would stretch the texture."""
+    key = (name, asset, tile, tint, rot90, world)
     if key in _MATS: return _MATS[key]
     d = os.path.join(PH, 'tex', asset)
     m = bpy.data.materials.new(name); m.use_nodes = True
@@ -34,7 +36,10 @@ def pbr(name, asset, tile, tint=None, rot90=False, rough_mul=1.0, normal=1.0, bu
     s = 1.0 / tile
     mp.inputs['Scale'].default_value = (s, s, s)
     if rot90: mp.inputs['Rotation'].default_value = (0, 0, 0)
-    l.new(tc.outputs['Object'], mp.inputs['Vector'])
+    if world:
+        geo = n.new('ShaderNodeNewGeometry'); l.new(geo.outputs['Position'], mp.inputs['Vector'])
+    else:
+        l.new(tc.outputs['Object'], mp.inputs['Vector'])
     def img(file, srgb):
         t = n.new('ShaderNodeTexImage')
         t.image = bpy.data.images.load(os.path.join(d, file), check_existing=True)

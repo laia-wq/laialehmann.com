@@ -175,6 +175,14 @@ def _bbox(o):
     return Vector([min(c[i] for c in cs) for i in range(3)]), Vector([max(c[i] for c in cs) for i in range(3)])
 
 
+
+def _flat(objs):
+    """Walls with window holes cut in them: smooth shading bends the normals
+    round the cuts, and a box-projected texture then smears into streaks."""
+    for o in objs:
+        for p in o.data.polygons: p.use_smooth = False
+
+
 def _inside(o, region):
     lo, hi = _bbox(o); c = (lo + hi) / 2
     (x0, x1, y0, y1, z0, z1) = region
@@ -199,12 +207,12 @@ def clay(name, col, seed=0):
     m, n, l, b = node_mat(name)
     tc = n.new('ShaderNodeTexCoord'); geo = n.new('ShaderNodeNewGeometry')
     mot = n.new('ShaderNodeTexNoise'); mot.noise_dimensions = '4D'; mot.inputs['W'].default_value = seed * 2.3
-    mot.inputs['Scale'].default_value = 40; mot.inputs['Detail'].default_value = 6
+    mot.inputs['Scale'].default_value = 28; mot.inputs['Detail'].default_value = 10; mot.inputs['Roughness'].default_value = 0.65
     l.new(tc.outputs['Object'], mot.inputs['Vector'])
     ramp = n.new('ShaderNodeValToRGB'); l.new(mot.outputs['Fac'], ramp.inputs['Fac'])
     e0, e1 = ramp.color_ramp.elements
-    e0.position = 0.35; e0.color = (col[0] * 0.7, col[1] * 0.68, col[2] * 0.7, 1)
-    e1.position = 0.7; e1.color = (min(1, col[0] * 1.25), min(1, col[1] * 1.3), min(1, col[2] * 1.25), 1)
+    e0.position = 0.3; e0.color = (col[0] * 0.55, col[1] * 0.5, col[2] * 0.55, 1)
+    e1.position = 0.72; e1.color = (min(1, col[0] * 1.45), min(1, col[1] * 1.5), min(1, col[2] * 1.4), 1)
     pits = n.new('ShaderNodeTexVoronoi'); pits.inputs['Scale'].default_value = 260
     l.new(tc.outputs['Object'], pits.inputs['Vector'])
     pm = n.new('ShaderNodeMapRange'); pm.inputs['From Min'].default_value = 0.0; pm.inputs['From Max'].default_value = 0.18
@@ -222,10 +230,50 @@ def clay(name, col, seed=0):
     grit = n.new('ShaderNodeTexNoise'); grit.inputs['Scale'].default_value = 300; grit.inputs['Detail'].default_value = 8
     l.new(tc.outputs['Object'], grit.inputs['Vector'])
     h = n.new('ShaderNodeMath'); h.operation = 'ADD'; l.new(grit.outputs['Fac'], h.inputs[0]); l.new(pm.outputs['Result'], h.inputs[1])
-    bp = n.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.6; bp.inputs['Distance'].default_value = 0.0015
+    bp = n.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.9; bp.inputs['Distance'].default_value = 0.004
     l.new(h.outputs['Value'], bp.inputs['Height']); l.new(bp.outputs['Normal'], b.inputs['Normal'])
     b.inputs['Roughness'].default_value = 0.9
     return m
+
+
+def brick_arch(c, r, n, t, mats, mortar, seed=0, rings=2):
+    """A rowlock arch: rings of bricks set on edge, end faces showing, each
+    the size of the wall's own bricks, with mortar between. c is the arch
+    centre on the wall face, r the opening's radius, n the wall's outward
+    normal, t the direction along the wall."""
+    from kit import box
+    R_ = random.Random(seed)
+    up = Vector((0, 0, 1))
+    head, thick, gap = 0.036, 0.024, 0.0045
+    r0 = r + 0.004
+    outer = r0 + rings * (head + gap)
+    # the mortar bed behind the bricks: a half ring just proud of the wall
+    me = bpy.data.meshes.new('arch_mortar'); bm = bmesh.new()
+    N = 40; ring_in, ring_out = [], []
+    for i in range(N + 1):
+        a = math.pi * i / N; d = t * math.cos(a) + up * math.sin(a)
+        ring_in.append(bm.verts.new(c + d * (r0 - 0.002) + n * 0.002))
+        ring_out.append(bm.verts.new(c + d * (outer + 0.002) + n * 0.002))
+    for i in range(N):
+        bm.faces.new((ring_in[i], ring_in[i + 1], ring_out[i + 1], ring_out[i]))
+    bm.to_mesh(me); bm.free(); me.materials.append(mortar)
+    link(bpy.data.objects.new('arch_mortar', me))
+    for k in range(rings):
+        rm = r0 + k * (head + gap) + head / 2
+        nb = max(9, round(math.pi * rm / (thick + gap)))
+        da = math.pi / nb
+        tang = 2 * rm * math.sin(da / 2) - gap
+        for i in range(nb):
+            a = (i + 0.5) * da + R_.uniform(-0.004, 0.004)
+            rad = t * math.cos(a) + up * math.sin(a)
+            tan = -t * math.sin(a) + up * math.cos(a)
+            M = Matrix((tan, n, rad)).transposed()
+            M = M @ Matrix.Rotation(R_.uniform(-0.03, 0.03), 3, 'Y')
+            out = 0.004 + R_.uniform(-0.0015, 0.002)
+            loc = c + rad * (rm + R_.uniform(-0.001, 0.001)) + n * (out - 0.012)
+            o = box('arch_brick', loc, (tang * R_.uniform(0.93, 1.0), 0.024, head - R_.uniform(0.001, 0.003)),
+                    R_.choice(mats), bevel=0.0018, seg=2, rot=M.to_euler())
+    return outer
 
 
 def dress_closeup(sc, kind, region, windows_u=(), shutter_paint=None):
@@ -242,7 +290,8 @@ def dress_closeup(sc, kind, region, windows_u=(), shutter_paint=None):
     objs = [o for o in sc.objects if o.type == 'MESH' and not o.hide_render]
     base = lambda o: o.name.split('.')[0]
     if kind == 'community':
-        swap_material([o for o in objs if base(o) == 'D'], BK.pbr('dk_brick_bakery', 'medieval_red_brick', 0.9, tint=(1.45, 1.22, 0.98)))
+        swap_material([o for o in objs if base(o) == 'D'], BK.pbr('dk_brick_bakery', 'medieval_red_brick', 0.9, tint=(1.45, 1.22, 0.98), world=True))
+        _flat([o for o in objs if base(o) == 'D'])
         swap_material([o for o in objs if base(o) in ('sill', 'lintel', 'string', 'coping') and _inside(o, region)], stone)
         # the graffiti tag half hidden behind the sill (a text curve, not a mesh)
         for o in sc.objects:
@@ -254,17 +303,34 @@ def dress_closeup(sc, kind, region, windows_u=(), shutter_paint=None):
             if -2.95 < c.x < -2.55 and -2.75 < c.y < -1.15 and 0.3 < c.z < 0.53 and max(hi - lo) < 0.15:
                 print('DRESS hid', o.name); o.hide_render = True
     if kind == 'design':
-        swap_material([o for o in objs if base(o) == 'A'], BK.pbr('dk_brick_tall', 'medieval_red_brick', 0.9, tint=(0.95, 0.82, 0.78)))
+        walls = [o for o in objs if base(o) == 'A']
+        swap_material(walls, BK.pbr('dk_brick_tall', 'medieval_red_brick', 0.9, tint=(0.95, 0.82, 0.78), world=True))
+        _flat(walls)
         swap_material([o for o in objs if base(o) in ('sill', 'string', 'lintel') and _inside(o, region)], stone)
         # the arch bricks: each one cut from clay of a slightly different firing
+        # the arch bricks keep their shape; only their clay changes, to the
+        # wall's own brick colours (sampled from its texture), on this floor
+        # and the one below
         R_ = random.Random(5)
         clays = [clay('dk_clay_%d' % k, t, k) for k, t in
-                 enumerate(((0.46, 0.2, 0.13), (0.4, 0.17, 0.11), (0.52, 0.25, 0.16), (0.36, 0.16, 0.11)))]
+                 enumerate(((0.25, 0.08, 0.042), (0.28, 0.1, 0.05), (0.29, 0.12, 0.072),
+                            (0.21, 0.08, 0.055), (0.32, 0.15, 0.1), (0.17, 0.07, 0.05)))]
+        x0, x1, y0, y1, z0, z1 = region
+        arches = set()
         for o in objs:
-            if base(o) == 'voussoir' and _inside(o, region):
+            if base(o) == 'voussoir' and _inside(o, (x0, x1, y0, y1, z0 - 1.4, z1)):
                 swap_material([o], R_.choice(clays))
+                if 'arch' in o.keys(): arches.add(tuple(round(v, 3) for v in o['arch']))
                 if not any(md.type == 'BEVEL' for md in o.modifiers):
                     md = o.modifiers.new('chip', 'BEVEL'); md.width = 0.004; md.segments = 2
+        print('DRESS arches', len(arches))
+        # the bakery's chimney stands between the camera and this wall: in
+        # the fly-in it slides across the frame edge, so leave it out here
+        for o in sc.objects:
+            if o.hide_render or not (o.name.startswith('ch_') or o.name.startswith('chimney') or o.name.startswith('pigeon')): continue
+            lo, hi = _bbox(o); c = (lo + hi) / 2
+            if c.x < -2.5 and c.y < 0.4:
+                o.hide_render = True; print('DRESS hid', o.name)
     if kind == 'swarm':
         # the blue house: old lime plaster in the wall's own colour, stone sill and lintel
         walls = [o for o in objs if base(o) == 'C']
@@ -272,7 +338,7 @@ def dress_closeup(sc, kind, region, windows_u=(), shutter_paint=None):
             col = _base_colour(walls[0].active_material, (0.55, 0.45, 0.33))
             mean = (0.616, 0.48, 0.338)      # the render texture's average (linear)
             tint = tuple(round(min(4.0, col[i] / mean[i]), 3) for i in range(3))
-            swap_material(walls, BK.pbr('dk_plaster_blue', 'concrete_wall_003', 1.2, tint=tint))
+            swap_material(walls, BK.pbr('dk_plaster_blue', 'concrete_wall_003', 1.2, tint=tint, world=True)); _flat(walls)
         swap_material([o for o in objs if base(o) in ('sill', 'lintel', 'string', 'coping') and _inside(o, region)], stone)
     if kind in ('design', 'shop', 'swarm'):
         shutters = [o for o in objs if base(o) == 'shutter' and _inside(o, region)]
