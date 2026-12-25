@@ -312,7 +312,7 @@ export const projects: Project[] = [
       },
       {
         heading: "How it's built",
-        kind: "choices",
+        kind: "steps",
         text: [
           "The engine is Python with Pydantic, behind a FastAPI service. The planner is Next.js, React and TypeScript, and contains no academic rules of its own. I set the scope and the reliability requirements, and directed an AI coding agent that wrote the code. No AI model decides whether a plan is valid. A few choices shaped the rest:",
         ],
@@ -364,7 +364,7 @@ export const projects: Project[] = [
       },
       {
         heading: "How it's built",
-        kind: "choices",
+        kind: "steps",
         text: [
           "The robot is a ready-made Cutebot Pro base with a micro:bit V2, programmed in TypeScript through MakeCode. I bought the base so the time went into behaviour, not wiring. The simulators are plain JavaScript.",
         ],
@@ -418,7 +418,7 @@ export const projects: Project[] = [
       },
       {
         heading: "How it's built",
-        kind: "choices",
+        kind: "steps",
         text: [
           "The controller is an ESP32-S3, which reads the sensors, runs the pump through a relay and sends notifications over Wi-Fi using ntfy. A few choices shaped the rest:",
         ],
