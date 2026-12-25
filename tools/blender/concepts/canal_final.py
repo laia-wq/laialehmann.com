@@ -2868,10 +2868,10 @@ def wall_shrine(W, u, z):
     blue with gold stars, a small pale figure, votive candles burning in red
     glass, a jam jar of flowers, a tin canopy and a stone shelf on brackets."""
     stone = varied('shrine_stone', (0.74, 0.7, 0.62), 0.06, 0.85, bump=0.6, bump_scale=60)
-    sky = solid('shrine_sky', (0.2, 0.36, 0.62), 0.9, emit=(0.18, 0.3, 0.55), strength=0.6)
+    sky = varied('shrine_sky', (0.06, 0.1, 0.2), 0.05, 0.9)
     gold = solid('shrine_gold', (0.85, 0.65, 0.25), 0.35, metal=0.9)
     rot_w = (math.pi / 2, 0, 0) if W.axis == 'y' else (0, math.pi / 2, 0)
-    w, h, d = 0.32, 0.42, 0.1
+    w, h, d = 0.34, 0.46, 0.11
     cut(W.obj, box('shrine_cut', W.P(u, 0, z + h / 2), W.S(w, d * 2, h), None, bevel=0))
     cut(W.obj, cyl('shrine_cut', W.P(u, 0, z + h), w / 2, d * 2, None, verts=24, rot=rot_w))
     box('shrine_back', W.P(u, -d, z + h / 2), W.S(w, 0.01, h), sky, bevel=0)
@@ -2890,24 +2890,28 @@ def wall_shrine(W, u, z):
     box('shrine_shelf', W.P(u, 0.03, z - 0.015), W.S(w + 0.14, 0.13, 0.03), stone, bevel=0.006)
     for sg in (-1, 1):
         box('shrine_bracket', W.P(u + sg * 0.09, 0.03, z - 0.06), W.S(0.03, 0.09, 0.07), stone, bevel=0.008)
-    # the figure, readable from the street: a white robe under a deep blue mantle,
-    # pale face, hands joined, a broad gold halo, lit softly from inside the niche
-    fig = varied('shrine_figure', (0.9, 0.88, 0.83), 0.03, 0.6)
-    mantle = varied('shrine_mantle', (0.12, 0.22, 0.55), 0.05, 0.7)
-    yb = -d + 0.045
-    cyl('shrine_base', W.P(u, yb, z + 0.015), 0.06, 0.03, stone, verts=16, bevel=0.004)
-    cyl('shrine_robe', W.P(u, yb + 0.004, z + 0.14), 0.05, 0.22, fig, verts=20, r2=0.026)
-    cyl('shrine_mantle', W.P(u, yb - 0.006, z + 0.15), 0.06, 0.25, mantle, verts=20, r2=0.03)
-    sphere('shrine_hands', W.P(u, yb + 0.04, z + 0.19), 0.013, fig, 10, (1, 0.8, 1.4))
-    sphere('shrine_head', W.P(u, yb + 0.01, z + 0.29), 0.026, fig, 14)
-    sphere('shrine_veil', W.P(u, yb - 0.004, z + 0.295), 0.031, mantle, 14, (1, 1, 1.2))
-    cyl('shrine_halo', W.P(u, -d + 0.016, z + 0.305), 0.06, 0.005, gold, verts=32, rot=rot_w)
-    for k in range(12):
-        a_ = k / 12 * 2 * math.pi
-        limb(W.P(u + 0.06 * math.cos(a_), -d + 0.016, z + 0.305 + 0.06 * math.sin(a_)),
-             W.P(u + 0.085 * math.cos(a_), -d + 0.016, z + 0.305 + 0.085 * math.sin(a_)), 0.003, gold)
-    Ln = bpy.data.lights.new('shrine_glow', 'POINT'); Ln.energy = 3.0; Ln.color = (1.0, 0.8, 0.55); Ln.shadow_soft_size = 0.05
-    link(bpy.data.objects.new('shrine_glow', Ln)).location = W.P(u, 0.06, z + 0.26)
+    # the figure, readable from the street as a person: a robed woman with a pale
+    # face and hands joined, against a dark niche, lit from the front
+    skin = varied('shrine_skin', (0.86, 0.68, 0.55), 0.03, 0.6)
+    robe = varied('shrine_figure', (0.93, 0.91, 0.86), 0.03, 0.6)
+    mantle = varied('shrine_mantle', (0.14, 0.26, 0.62), 0.05, 0.7)
+    yb = -d + 0.05
+    cyl('shrine_base', W.P(u, yb, z + 0.012), 0.065, 0.024, stone, verts=16, bevel=0.004)
+    cyl('shrine_robe', W.P(u, yb + 0.006, z + 0.13), 0.055, 0.21, robe, verts=24, r2=0.04)        # skirt
+    cyl('shrine_body', W.P(u, yb + 0.004, z + 0.27), 0.04, 0.08, robe, verts=24, r2=0.034)         # chest
+    sphere('shrine_shoulders', W.P(u, yb + 0.0, z + 0.305), 0.05, mantle, 16, (1.15, 0.7, 0.45))
+    for sg in (-1, 1):                     # mantle falling from the shoulders, open at the front
+        cyl('shrine_mantle', W.P(u + sg * 0.042, yb - 0.006, z + 0.17), 0.026, 0.27, mantle, verts=12, r2=0.02)
+        limb(W.P(u + sg * 0.05, yb + 0.005, z + 0.29), W.P(u + sg * 0.018, yb + 0.04, z + 0.225), 0.013, robe)   # arms
+    sphere('shrine_hands', W.P(u, yb + 0.045, z + 0.225), 0.014, skin, 10, (1.1, 0.8, 1.5))
+    cyl('shrine_neck', W.P(u, yb + 0.004, z + 0.33), 0.012, 0.03, skin, verts=10)
+    sphere('shrine_head', W.P(u, yb + 0.008, z + 0.365), 0.03, skin, 16, (0.92, 0.95, 1.1))
+    sphere('shrine_veil', W.P(u, yb - 0.008, z + 0.372), 0.035, mantle, 16, (1.0, 0.9, 1.2))
+    cyl('shrine_halo', W.P(u, -d + 0.012, z + 0.38), 0.062, 0.005, gold, verts=32, rot=rot_w)
+    Ln = bpy.data.lights.new('shrine_glow', 'SPOT'); Ln.energy = 6.0; Ln.color = (1.0, 0.85, 0.65); Ln.shadow_soft_size = 0.05
+    Ln.spot_size = 0.9
+    lo_ = link(bpy.data.objects.new('shrine_glow', Ln)); lo_.location = W.P(u, 0.35, z + 0.05)
+    lo_.rotation_euler = (W.P(u, yb, z + 0.25) - lo_.location).to_track_quat('-Z', 'Y').to_euler()
     # votives in red glass on the shelf, and a jar of flowers
     for du_ in (-0.1, -0.06, 0.07):
         p = W.P(u + du_, 0.04, z)
@@ -2923,8 +2927,6 @@ def wall_shrine(W, u, z):
         limb(jp + Vector((0, 0, 0.05)), tip, 0.0025, solid('stem', (0.15, 0.25, 0.1), 0.6))
         sphere('shrine_bloom', tip, 0.012, solid('shrine_bloom%d' % (k % 2), ((0.95, 0.85, 0.3), (0.9, 0.95, 0.92))[k % 2], 0.6), 8)
     # a small tin canopy over it
-    cv_ = box('shrine_canopy', W.P(u, 0.09, z + h + w / 2 + 0.1), W.S(w + 0.16, 0.2, 0.015), solid('ch_zinc', (0.32, 0.33, 0.34), 0.45, metal=0.8), bevel=0.003)
-    cv_.rotation_euler = (0.35, 0, 0) if W.axis == 'y' else (0, -0.35, 0)
 
 
 # ------------------------------------------------------------------ stage
@@ -3118,9 +3120,9 @@ _b = set(bpy.data.objects.keys()); ZP.place_all(sc, ZP.STREET_DIR); GROUPS_EXTRA
 gas_lamp = gas_lamp_detailed
 for (x, y) in ((-2.25, 1.0), (-0.95, 1.8), (2.6, 1.85), (3.05, -0.15), (-2.7, -3.25)):
     gas_lamp(x, y, 0.28)
-for (W, u, z) in ((AF, -3.05, 2.65), (CS, 0.9, 1.4), (CS, 2.6, 2.5), (DF, -3.3, 1.35), (DS, -2.3, 2.4), (BF, 1.3, 1.45)):
+for (W, u, z) in ((AF, -2.72, 2.65), (CS, 0.9, 1.4), (CS, 2.6, 2.5), (DF, -3.3, 1.35), (DS, -2.3, 2.4), (BF, 1.3, 1.45)):
     wall_lantern(W, u, z)
-for p in ((-2.25, 1.55, 0.28), (2.95, 2.45, 0.28), (-3.35, 0.95, 0.28)):
+for p in ((-2.25, 1.55, 0.28), (2.95, 2.45, 0.28), (-3.95, 0.95, 0.28)):
     globe_post(p[0], p[1], p[2])
 hanging_lanterns((-2.3, 1.3, 3.3), (3.1, 0.25, 3.0), 6, 0.6)
 hanging_lanterns((-2.85, -0.5, 2.2), (-2.3, 1.3, 2.6), 3, 0.2)
