@@ -1,6 +1,8 @@
 import '@fontsource/cormorant-garamond/latin-500.css';
 import '@fontsource/cormorant-garamond/latin-500-italic.css';
 import '@fontsource-variable/inter/index.css';
+import '@fontsource/space-grotesk/latin-400.css';
+import '@fontsource/space-grotesk/latin-500.css';
 import './styles.css';
 import { person, projects } from './content/projects';
 import { Panel, projectBody } from './ui/panel';
