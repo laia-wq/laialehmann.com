@@ -4,6 +4,7 @@ import '@fontsource-variable/inter/index.css';
 import './styles.css';
 import { person, projects } from './content/projects';
 import { Panel, projectBody } from './ui/panel';
+import { Pages } from './ui/pages';
 import { drawSignature, rewriteSignature } from './ui/signature';
 import { RoomView } from './ui/room';
 import { WindowView, zoomAt, loadZoomIndex, quadsFor, type WindowSpec } from './ui/windowview';
@@ -48,6 +49,7 @@ const ROOMS: { room: string; where: string; ids: string[] }[] = [
   { room: 'Squirrels & Seeds', where: 'the corner shop', ids: ['squirrels-and-seeds'] },
   { room: 'Lilies & Rain, Lilies & Fire', where: 'the greenhouse, the blue-shuttered house', ids: ['lily-and-rain', 'lily-and-fire'] },
   { room: 'Waterloo API & WatIf', where: 'upstairs, the corner shop', ids: ['watif'] },
+  { room: 'Pipe-exploring robots', where: 'the blue house', ids: ['pipe-swarm'] },
   { room: 'The workshop', where: 'the tall brick house', ids: ['brita-robot'] },
   { room: 'Design teams', where: 'the tall brick house', ids: ['wrl', 'warg', 'medtechresolve'] },
   { room: 'Hackathons & competitions', where: 'the attic', ids: ['bridgeway', 'physics-olympics'] },
@@ -95,55 +97,19 @@ async function bootScene() {
       </nav>
       <p class="updated">last updated ${updatedLabel()}</p>
       <p class="canal-label" aria-hidden="true"></p>
-      <section class="sheet" id="sheet" role="dialog" aria-modal="true" hidden>
-        <button class="sheet-close" type="button" aria-label="Close">×</button>
-        <div class="sheet-inner"></div>
-      </section>
       <p class="live visually-hidden" aria-live="polite"></p>
     </main>`;
   const stage = document.getElementById('stage')!;
   const label = app.querySelector('.canal-label') as HTMLElement;
   const live = app.querySelector('.live') as HTMLElement;
-  const sheet = document.getElementById('sheet')!;
-  const sheetInner = sheet.querySelector('.sheet-inner') as HTMLElement;
   const panel = new Panel(app.querySelector('main')!);
   panel.onClose = () => panel.close();
 
-  const byId = (id: string) => projects.find((p) => p.id === id);
-  const openSheet = (which: 'projects' | 'about') => {
-    if (which === 'projects') {
-      sheetInner.innerHTML = `<h2 class="sheet-title">Projects</h2>
-        <p class="sheet-lede">Each project has a window somewhere on the street. A few can be looked into already; here they all are.</p>
-        <ol class="rooms">${ROOMS.map((r) => `<li><p class="room-name">${escHtml(r.room)}<span> · ${escHtml(r.where)}</span></p>
-          <ul>${r.ids.map(byId).filter(Boolean).map((p) => `<li><button type="button" data-project="${p!.id}"><strong>${escHtml(p!.title)}</strong><span>${escHtml(p!.summary)}</span></button></li>`).join('')}</ul></li>`).join('')}</ol>`;
-    } else {
-      sheetInner.innerHTML = `<h2 class="sheet-title">Profile</h2>
-        <p class="sheet-lede">${escHtml(person.intro)}</p>
-        <dl class="facts">
-          <dt>Studying</dt><dd>Honours Systems Design Engineering, University of Waterloo (2026–2031)</dd>
-          <dt>Awards</dt><dd>${person.scholarships.map(escHtml).join('<br>')}</dd>
-          <dt>Speaks</dt><dd>${person.spoken.map(escHtml).join(', ')}</dd>
-          <dt>Builds with</dt><dd>${person.languages.map(escHtml).join(', ')}</dd>
-          <dt>Elsewhere</dt><dd class="facts-links">${links}</dd>
-        </dl>`;
-    }
-    sheet.hidden = false;
-    requestAnimationFrame(() => sheet.classList.add('is-open'));
-    (sheet.querySelector('.sheet-close') as HTMLElement).focus();
-  };
-  const closeSheet = () => { sheet.classList.remove('is-open'); setTimeout(() => { if (!sheet.classList.contains('is-open')) sheet.hidden = true; }, 250); };
-  sheet.querySelector('.sheet-close')!.addEventListener('click', closeSheet);
-  sheet.addEventListener('click', (e) => {
-    const b = (e.target as HTMLElement).closest('[data-project]') as HTMLElement | null;
-    if (b) { const p = byId(b.dataset.project!); if (p) panel.open(p); }
-    else if (e.target === sheet) closeSheet();
-  });
-  app.querySelectorAll<HTMLButtonElement>('[data-open]').forEach((b) => b.addEventListener('click', () => openSheet(b.dataset.open as 'projects' | 'about')));
-  document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    if (panel.isOpen) panel.close();
-    else if (!sheet.hidden) closeSheet();
-  });
+  const pages = new Pages(app.querySelector('main')!, ROOMS, links);
+  app.querySelectorAll<HTMLButtonElement>('[data-open]').forEach((b) => b.addEventListener('click', () => {
+    location.hash = b.dataset.open === 'about' ? '#profile' : '#projects';
+  }));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && panel.isOpen) panel.close(); });
 
   const sigCanvas = app.querySelector('.sig-canvas') as SVGSVGElement;
   const firstVisit = (() => { try { return localStorage.getItem('canal-lights-seen') !== '1'; } catch { return true; } })();
@@ -178,7 +144,7 @@ async function bootScene() {
     label.classList.remove('is-on');
     app.classList.add('is-looking');
     const canvas = stage.querySelector('.canal-canvas') as HTMLElement;
-    windowView.open(win, canvas.getBoundingClientRect()).catch(() => { app.classList.remove('is-looking'); windowView.close(); openSheet('projects'); });
+    windowView.open(win, canvas.getBoundingClientRect()).catch(() => { app.classList.remove('is-looking'); windowView.close(); location.hash = '#projects'; });
     live.textContent = win.panes.length > 1 ? `${win.label}. Pick a window.` : `Looking in at ${win.label}.`;
   };
   // a click on a window opens its zoom before the street's own click sees it
@@ -196,9 +162,14 @@ async function bootScene() {
   windowView.onClose = () => app.classList.remove('is-looking');
   // the close-up covers the street once it has arrived: stop drawing the street
   // underneath, which keeps scrolling the write-up smooth
-  new MutationObserver(() => { scene.paused = windowView.el.classList.contains('is-there'); })
+  new MutationObserver(() => syncPaused())
     .observe(windowView.el, { attributes: true, attributeFilter: ['class'] });
   windowView.streetView = (v) => scene.setView(v);
+  // a full page covers the street: hide its chrome and stop drawing it
+  const syncPaused = () => { scene.paused = pages.isOpen || windowView.el.classList.contains('is-there'); };
+  pages.onChange = (open) => { app.classList.toggle('is-paging', open); syncPaused(); };
+  pages.onLook = (w) => setTimeout(() => openZoom(w), 330);
+  if (pages.isOpen) { app.classList.add('is-paging'); syncPaused(); }
   // fetch the window's zoom frames once the street has settled, so a click moves at once
   const idle = (cb: () => void) => ('requestIdleCallback' in window ? (window as any).requestIdleCallback(cb, { timeout: 8000 }) : setTimeout(cb, 4000));
   setTimeout(() => idle(() => WindowView.prefetch('shop')), 3500);
