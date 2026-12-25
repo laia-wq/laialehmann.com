@@ -2163,6 +2163,68 @@ def open_rubbish_bag(at, r, yaw=0.0):
     can = solid('bin_can', (0.6, 0.08, 0.06), 0.3, metal=0.8)
     cn = cyl('bin_can', tuple(Q(0.4 * r, 0.3 * r, zt + r * 0.1)), r * 0.1, r * 0.22, can, verts=12); cn.rotation_euler = E(1.2, 0.3, 0.8); cn.scale = (1, 0.7, 1)
 
+def _galv():
+    if 'bin_galv' in bpy.data.materials: return bpy.data.materials['bin_galv']
+    m, n, l, b = node_mat('bin_galv')
+    tc = n.new('ShaderNodeTexCoord')
+    vz = n.new('ShaderNodeTexVoronoi'); vz.inputs['Scale'].default_value = 60     # spangle of the zinc
+    l.new(tc.outputs['Object'], vz.inputs['Vector'])
+    nz = n.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 8; nz.inputs['Detail'].default_value = 6
+    l.new(tc.outputs['Object'], nz.inputs['Vector'])
+    ramp = n.new('ShaderNodeValToRGB'); l.new(nz.outputs['Fac'], ramp.inputs['Fac'])
+    e0, e1 = ramp.color_ramp.elements
+    e0.position = 0.35; e0.color = (0.22, 0.22, 0.21, 1); e1.position = 0.7; e1.color = (0.5, 0.5, 0.48, 1)
+    l.new(ramp.outputs['Color'], b.inputs['Base Color'])
+    mr = n.new('ShaderNodeMapRange'); mr.inputs['To Min'].default_value = 0.35; mr.inputs['To Max'].default_value = 0.6
+    l.new(vz.outputs['Distance'], mr.inputs['Value']); l.new(mr.outputs['Result'], b.inputs['Roughness'])
+    b.inputs['Metallic'].default_value = 0.85
+    return m
+
+def dustbin(at, yaw):
+    """A galvanised dustbin: a tapered drum with pressed ribs, two side handles,
+    a domed lid knocked askew with a scrap of paper poking out under it."""
+    g = _galv(); c = Vector(at)
+    H, r0, r1 = 0.25, 0.072, 0.085
+    cyl('bin_drum', tuple(c + Vector((0, 0, H / 2))), r0, H, g, verts=28, r2=r1)
+    for f in (0.12, 0.38, 0.62, 0.88):            # pressed ribs round the drum
+        rr = r0 + (r1 - r0) * f
+        cyl('bin_rib', tuple(c + Vector((0, 0, H * f))), rr + 0.003, 0.008, g, verts=28)
+    cyl('bin_foot', tuple(c + Vector((0, 0, 0.006))), r0 + 0.004, 0.012, g, verts=28)
+    cyl('bin_rim', tuple(c + Vector((0, 0, H - 0.004))), r1 + 0.004, 0.01, g, verts=28)
+    for sg in (-1, 1):                              # side handles
+        hx = c + Vector((sg * (r1 - 0.002), 0, H * 0.78))
+        limb(hx + Vector((0, -0.022, 0)), hx + Vector((sg * 0.014, -0.016, -0.004)), 0.0028, g)
+        limb(hx + Vector((sg * 0.014, -0.016, -0.004)), hx + Vector((sg * 0.014, 0.016, -0.004)), 0.0028, g)
+        limb(hx + Vector((sg * 0.014, 0.016, -0.004)), hx + Vector((0, 0.022, 0)), 0.0028, g)
+    # rubbish inside, a scrap of paper caught under the lid
+    sphere('bin_inside', tuple(c + Vector((0, 0, H - 0.012))), r1 - 0.004, solid('bin_dark', (0.03, 0.03, 0.03), 0.9), 14, (1, 1, 0.15))
+    pp = box('bin_paper', c + Vector((-0.05, -0.04, H + 0.012)), (0.06, 0.045, 0.002), varied('bin_paper', (0.8, 0.78, 0.72), 0.06, 0.9), bevel=0.0)
+    pp.rotation_euler = (0.5, 0.3, 0.7)
+    # the lid, pushed back and tipped open on the far side
+    lid = sphere('bin_lid', tuple(c + Vector((0.022, 0.02, H + 0.024))), r1 + 0.008, g, 24, (1, 1, 0.3))
+    lid.rotation_euler = (-0.32, 0.18, yaw)
+    lr = cyl('bin_lid_rim', tuple(c + Vector((0.022, 0.02, H + 0.022))), r1 + 0.009, 0.008, g, verts=28)
+    lr.rotation_euler = (-0.32, 0.18, yaw)
+    hd = cyl('bin_lid_handle', tuple(c + Vector((0.018, 0.03, H + 0.05))), 0.006, 0.04, g, verts=8, rot=(0, math.pi / 2, 0))
+    hd.rotation_euler = (-0.32, math.pi / 2 + 0.18, yaw)
+
+def flat_cardboard(at, yaw):
+    """Four flattened boxes in a stack, tied both ways with string, leaning on the wall."""
+    card = varied('bin_card', (0.42, 0.3, 0.17), 0.05, 0.85)
+    card2 = varied('bin_card3', (0.5, 0.38, 0.24), 0.05, 0.85)
+    string = solid('bin_string', (0.7, 0.62, 0.48), 0.9)
+    tilt = -0.22                                     # leaning back onto the wall (+y)
+    R_ = Matrix.Rotation(yaw, 3, 'Z') @ Matrix.Rotation(tilt, 3, 'X')
+    base = Vector(at); W, Hh = 0.32, 0.36
+    def P(x, y, z): return base + R_ @ Vector((x, y, z))
+    for k in range(4):
+        dx = (0.012, -0.01, 0.006, -0.004)[k]; dz = (0.0, 0.008, -0.004, 0.006)[k]
+        b_ = box('bin_flat', P(dx, 0.008 * k, Hh / 2 + dz), (W - 0.02 * (k % 2), 0.006, Hh - 0.015 * (k % 3)), card if k % 2 else card2, bevel=0.0015)
+        b_.rotation_euler = R_.to_euler()
+    for x in (-0.07, 0.08):                          # string round the bundle
+        b_ = box('bin_string', P(x, 0.012, Hh / 2), (0.004, 0.038, Hh + 0.004), string); b_.rotation_euler = R_.to_euler()
+    b_ = box('bin_string', P(0, 0.012, Hh * 0.55), (W + 0.004, 0.038, 0.004), string); b_.rotation_euler = R_.to_euler()
+
 def cardboard_box(at, size, yaw, open_flaps=False):
     R_ = Matrix.Rotation(yaw, 3, 'Z'); Pb = lambda x, y, z: Vector(at) + R_ @ Vector((x, y, z))
     E_ = lambda extra=Matrix.Identity(3): (R_ @ extra).to_euler()
@@ -2190,8 +2252,8 @@ g0 = 0.26                  # the pavement under B
 cardboard_box((1.84, 2.12, g0), (0.24, 0.16, 0.2), 0.05)                   # taped shut
 cardboard_box((1.84, 2.12, g0 + 0.2), (0.17, 0.12, 0.11), -0.12)           # a smaller one stacked on it
 cardboard_box((1.53, 2.13, g0), (0.2, 0.14, 0.15), -0.08, open_flaps=True)  # open, flaps out
-rubbish_bag((1.53, 2.13, g0 + 0.07), 0.046, 0.3, tall=3.0, pale=True)   # a white kitchen bag, sitting up out of the box          # a small tied bag dropped in the open box
-open_rubbish_bag((0.82, 2.1, 0.36), 0.11, 0.5)            # a big open bag on the doorstep
+dustbin((0.84, 2.11, 0.36), 0.0)                             # an old galvanised dustbin on the doorstep, lid ajar
+flat_cardboard((2.08, 2.17, g0), 0.0)                         # flattened boxes tied with string, leaning on the wall
 # an old town bike leaning on the bakery's canal side, baguettes in the basket
 _b = set(bpy.data.objects.keys()); EX.bicycle((-2.615, -0.8, 0.341), math.pi / 2, -0.12, iron); GROUPS_NEW = {'bike': set(bpy.data.objects.keys()) - _b}
 # washing strung low across from the bakery to the tall house
