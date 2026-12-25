@@ -146,7 +146,9 @@ export class LilyScene {
   private mode: LilyMode = 'idle';
   private rainAmt = 0; private fireAmt = 0; private fireT0 = -1;
   private drops: Drop[] = []; private splashes: Splash[] = []; private beads: Bead[] = [];
-  private raf = 0; private t0 = performance.now(); private last = performance.now();
+  private raf = 0; private last = performance.now();
+  /** play time: runs ~10 s after a pick, then slows to a stop (see replay) */
+  private simT = 0; private playStart = performance.now();
   private motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   private W = 0; private Hpx = 0;
   private sparks: { x: number; y: number; vx: number; vy: number; life: number }[] = [];
@@ -180,10 +182,13 @@ export class LilyScene {
   setMode(m: LilyMode) {
     if (m === this.mode) return;
     this.mode = m;
-    if (m === 'fire') { this.fireT0 = this.now(); this.sparks = []; }
+    if (m === 'fire') { this.fireT0 = this.simT; this.sparks = []; }
+    this.replay();
   }
 
-  private now() { return (performance.now() - this.t0) / 1000; }
+  /** Play again from where it stopped, for about ten seconds. */
+  replay() { this.playStart = performance.now(); }
+
 
   private resize = () => {
     // the picture may be scaled by a CSS transform: size by its layout box
@@ -213,7 +218,11 @@ export class LilyScene {
     if (document.hidden) return;
     const n = performance.now(), dt = Math.min(0.05, (n - this.last) / 1000); this.last = n;
     if (!this.motion) { this.frame(4.5, 0); return; }
-    this.frame(this.now(), dt);
+    // like the other windows' shadow plays: ten seconds, then an even slow-down to a held frame
+    const e = (n - this.playStart) / 1000, speed = e < 10 ? 1 : Math.max(0, 1 - (e - 10) / 1.6);
+    if (speed === 0) return;
+    this.simT += dt * speed;
+    this.frame(this.simT, dt * speed);
   };
 
   private frame(t: number, dt: number) {

@@ -16,6 +16,7 @@
  */
 import { projects } from '../content/projects';
 import { projectBody } from './panel';
+import { enhanceMedia } from './media';
 import { LilyScene, type LilyPane } from './lilyscene';
 import { boxesPlay, dronePlay, rescuePlay, vrPlay, forestPlay, physicsPlay, signPlay, robotPlay, swarmPlay, calendarPlay, servePlay, votePlay, rainPlay, firePlay, type Play } from './shadowplays';
 
@@ -148,7 +149,9 @@ export class WindowView {
       const l = prev ? (prev.r + q.l) / 2 : q.l - w * 0.18, r = next ? (q.r + next.l) / 2 : q.r + w * 0.18;
       const t = q.t - h * 0.08, b = q.b + h * 0.08;
       return `<button class="pane-hit" type="button" data-k="${k}" style="left:${l * 100}%;top:${t * 100}%;width:${(r - l) * 100}%;height:${(b - t) * 100}%"><span>${spec.panes[k]?.label ?? ''}</span></button>`;
-    }).join('') : '';
+    }).join('')
+      // one window: its glass replays the shadow play
+      : spec.scene ? '' : rects.slice(0, 1).map((q) => `<button class="pane-hit" type="button" data-k="0" aria-label="Play the scene in the window again" style="left:${q.l * 100}%;top:${q.t * 100}%;width:${(q.r - q.l) * 100}%;height:${(q.b - q.t) * 100}%"><span>Play again</span></button>`).join('');
     const glows = multi ? this.panes.map((_, k) => `<div class="pane-glow" data-k="${k}" style="-webkit-mask-image:url(${base}pane_${k}.png${V});mask-image:url(${base}pane_${k}.png${V})"></div>`).join('') : '';
     this.el.innerHTML = `
       <div class="room-stage">
@@ -263,15 +266,16 @@ export class WindowView {
     tick();
   }
   private select(k: number) {
-    if (k === this.current) return;
+    if (k === this.current) { this.replay(k); return; }
     // panes showing the same project (the bay's front and side) are one pick
-    if (this.current >= 0 && this.spec.panes[k]?.project === this.spec.panes[this.current]?.project) return;
+    if (this.current >= 0 && this.spec.panes[k]?.project === this.spec.panes[this.current]?.project) { this.replay(this.current); return; }
     this.current = k;
     if (this.scene) this.scene.setMode(this.spec.panes[k]?.project === 'lily-and-fire' ? 'fire' : 'rain');
     cancelAnimationFrame(this.raf);
     const p = byId(this.spec.panes[k]?.project ?? '');
     const body = this.el.querySelector('.room-body') as HTMLElement;
     body.innerHTML = p ? projectBody(p, 2) : '';
+    enhanceMedia(body);
     if (this.spec.idle) this.steps.forEach((st, j) => { if (j !== k) st(0); });
     else this.el.querySelectorAll<HTMLElement>('.window-play').forEach((e) => e.classList.toggle('is-on', Number(e.dataset.k) === k));
     this.el.querySelectorAll<HTMLElement>('.pane-hit').forEach((e) => e.setAttribute('aria-pressed', String(this.spec.panes[Number(e.dataset.k)]?.project === this.spec.panes[k]?.project)));
@@ -279,11 +283,30 @@ export class WindowView {
     this.el.classList.add('is-settled');
     // the picture moves aside for the write-up: lay the plays on again once it has
     setTimeout(() => this.fitPane(), wasSettled ? 0 : 650);
-    const step = this.steps[k] ?? (() => {});
-    const t0 = performance.now();
-    const tick = () => { step(this.motion ? (performance.now() - t0) / 1000 : 4.5); if (this.motion) this.raf = requestAnimationFrame(tick); };
-    tick();
+    this.replay(k);
     if (!wasSettled) (this.el.querySelector('.room-panel .room-back') as HTMLElement).focus({ preventScroll: true });
+  }
+
+  /** Run a window's shadow play once, so it doesn't pull the eye from the
+   *  write-up: about ten seconds, then it slows to a stop and holds that
+   *  frame. Clicking the lit window plays it again. Reduced motion: one still. */
+  private static PLAY_S = 10;
+  private static EASE_S = 1.6;
+  private replay(k: number) {
+    cancelAnimationFrame(this.raf);
+    this.scene?.replay();
+    const step = this.steps[k] ?? (() => {});
+    if (!this.motion) { step(4.5); return; }
+    const D = WindowView.PLAY_S, E = WindowView.EASE_S;
+    const t0 = performance.now();
+    const tick = () => {
+      const e = (performance.now() - t0) / 1000;
+      // past D, time keeps going but slows evenly to a halt over E seconds
+      const x = Math.min(Math.max((e - D) / E, 0), 1);
+      step(e < D ? e : D + E * (x - (x * x) / 2));
+      if (x < 1) this.raf = requestAnimationFrame(tick);
+    };
+    tick();
   }
 
   /* One continuous move, u = 0 (the street) .. 1 (facing the window):

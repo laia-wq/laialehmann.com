@@ -16,10 +16,14 @@ export interface ProjectLink {
 }
 
 export interface ProjectMedia {
-  /** Path under /public, or null while the real asset is missing. */
+  /** Image path under /public (for a video: its poster frame), or null while the real asset is missing. */
   src: string | null;
   alt: string;
   caption?: string;
+  /** A short clip under /public (mp4). Plays muted and looping like a GIF, only while on screen. */
+  video?: string;
+  /** Heading of the section to show it under. Without one it goes at the end of the write-up. */
+  section?: string;
 }
 
 /** A titled part of a longer write-up. */
@@ -52,6 +56,9 @@ export interface Project {
   stack?: string[];
   links?: ProjectLink[];
   media?: ProjectMedia[];
+  /** The main picture: top of the write-up and on the project's card. Without one,
+   *  the card shows the project's window from the street. */
+  cover?: ProjectMedia;
   /** Key of the 3D miniature. */
   object?: string;
 }

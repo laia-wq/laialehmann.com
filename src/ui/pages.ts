@@ -1,5 +1,6 @@
 import { person, projects, statusLabel, type Project } from '../content/projects';
 import { projectBody } from './panel';
+import { enhanceMedia } from './media';
 import { WINDOWS, type WindowSpec } from './windowview';
 
 /** Full-page sections over the street: #projects, #projects/<id>, #profile.
@@ -92,7 +93,9 @@ export class Pages {
 
   private card(p: Project) {
     const stack = (p.stack ?? []).slice(0, 4).map((s) => `<li>${esc(s)}</li>`).join('');
+    const cover = p.cover?.src ?? `./projects/covers/${p.id}.webp`;
     return `<li><a class="pcard" href="#projects/${esc(p.id)}">
+      <span class="pcard-cover"><img src="${esc(cover)}" alt="" loading="lazy" decoding="async"></span>
       <span class="pcard-status pcard-status--${p.status}">${esc(statusLabel[p.status])}</span>
       <strong class="pcard-title">${esc(p.title)}</strong>
       <span class="pcard-summary">${esc(p.summary)}</span>
@@ -134,6 +137,7 @@ export class Pages {
         </nav>
       </article>`;
     (this.body.querySelector('.p-title') as HTMLElement | null)?.setAttribute('data-focus', '');
+    enhanceMedia(this.body);
   }
 
   private renderProfile() {
