@@ -177,6 +177,30 @@ def _bbox(o):
 
 
 
+
+def lead(name):
+    """Old roofing lead: dark blue-grey, a pale chalky patina in streaks
+    running down the slope, soft dents, a dull sheen."""
+    if name in bpy.data.materials: return bpy.data.materials[name]
+    m, n, l, b = node_mat(name)
+    tc = n.new('ShaderNodeTexCoord')
+    st = n.new('ShaderNodeMapping'); st.inputs['Scale'].default_value = (30, 30, 3)
+    l.new(tc.outputs['Object'], st.inputs['Vector'])
+    nz = n.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 3; nz.inputs['Detail'].default_value = 8
+    l.new(st.outputs['Vector'], nz.inputs['Vector'])
+    ramp = n.new('ShaderNodeValToRGB'); l.new(nz.outputs['Fac'], ramp.inputs['Fac'])
+    e0, e1 = ramp.color_ramp.elements
+    e0.position = 0.38; e0.color = (0.09, 0.1, 0.115, 1)
+    e1.position = 0.72; e1.color = (0.36, 0.38, 0.38, 1)
+    l.new(ramp.outputs['Color'], b.inputs['Base Color'])
+    b.inputs['Metallic'].default_value = 0.35; b.inputs['Roughness'].default_value = 0.6
+    dn = n.new('ShaderNodeTexNoise'); dn.inputs['Scale'].default_value = 60; dn.inputs['Detail'].default_value = 4
+    l.new(tc.outputs['Object'], dn.inputs['Vector'])
+    bp = n.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.4; bp.inputs['Distance'].default_value = 0.003
+    l.new(dn.outputs['Fac'], bp.inputs['Height']); l.new(bp.outputs['Normal'], b.inputs['Normal'])
+    return m
+
+
 def _flat(objs):
     """Walls with window holes cut in them: smooth shading bends the normals
     round the cuts, and a box-projected texture then smears into streaks."""
@@ -308,7 +332,10 @@ def dress_closeup(sc, kind, region, windows_u=(), shutter_paint=None):
         swap_material(walls, BK.pbr('dk_brick_tall', 'medieval_red_brick', 0.9, tint=(0.95, 0.82, 0.78), world=True))
         _flat(walls)
         swap_material([o for o in objs if base(o) in ('sill', 'string', 'lintel') and _inside(o, region)], stone)
-        # the arch bricks: each one cut from clay of a slightly different firing
+        # the eave: its stone brackets and the cornice they carry
+        rx0, rx1, ry0, ry1, rz0, rz1 = region
+        eave = [o for o in objs if base(o) in ('bracket', 'cornice') and _inside(o, (rx0, rx1, ry0 - 0.2, ry1 + 1.6, rz0, rz1 + 1.2))]
+        swap_material(eave, stone); print('DRESS eave', len(eave))
         # the arch bricks keep their shape; only their clay changes, to the
         # wall's own brick colours (sampled from its texture), on this floor
         # and the one below
@@ -349,7 +376,28 @@ def dress_closeup(sc, kind, region, windows_u=(), shutter_paint=None):
             tint = tuple(round(min(4.0, col[i] / mean[i]), 3) for i in range(3))
             swap_material(walls, BK.pbr('dk_plaster_blue', 'concrete_wall_003', 1.2, tint=tint, world=True)); _flat(walls)
         swap_material([o for o in objs if base(o) in ('sill', 'lintel', 'string', 'coping') and _inside(o, region)], stone)
-    if kind in ('design', 'shop', 'swarm'):
+    def plaster(base_name, default):
+        walls = [o for o in objs if base(o) == base_name]
+        if not walls: return
+        col = _base_colour(walls[0].active_material, default)
+        mean = (0.616, 0.48, 0.338)      # the render texture's average (linear)
+        tint = tuple(round(min(4.0, col[i] / mean[i]), 3) for i in range(3))
+        swap_material(walls, BK.pbr('dk_plaster_' + base_name, 'concrete_wall_003', 1.2, tint=tint, world=True)); _flat(walls)
+    if kind == 'watif':
+        # the shop's upstairs: lime plaster in its own colour, stone sill and lintel
+        plaster('B', (0.5, 0.52, 0.42))
+        swap_material([o for o in objs if base(o) in ('sill', 'lintel', 'string', 'coping') and _inside(o, region)], stone)
+    if kind == 'lilies':
+        plaster('C', (0.55, 0.45, 0.33))
+        swap_material([o for o in objs if base(o) in ('sill', 'string', 'coping', 'bay_sill', 'bay_cornice', 'bay_dentil') and _inside(o, region)], stone)
+        bay = [o for o in objs if base(o) in ('bay', 'bay_corbel') and _inside(o, region)]
+        swap_material(bay, BK.pbr('dk_bay_brick', 'red_bricks_04', 0.55, tint=(1.05, 0.95, 0.9), world=True)); _flat(bay)
+        swap_material([o for o in objs if base(o) in ('bay_roof', 'bay_seam', 'bay_finial') and _inside(o, region)], lead('dk_lead'))
+        swap_material([o for o in objs if base(o) in ('bay_post', 'bay_mull') and _inside(o, region)],
+                      WCU.painted_wood('dk_bay_frame', (0.3, 0.12, 0.09)))
+        swap_material([o for o in objs if base(o) == 'lintel' and _inside(o, region)],
+                      BK.pbr('dk_oak', 'weathered_plank_siding', 0.5, tint=(0.75, 0.6, 0.48)))
+    if kind in ('design', 'shop', 'swarm', 'watif', 'lilies'):
         shutters = [o for o in objs if base(o) == 'shutter' and _inside(o, region)]
         louvres = [o for o in objs if base(o) == 'louvre']
         for o in shutters:

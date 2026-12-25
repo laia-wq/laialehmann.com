@@ -24,7 +24,7 @@ ZOOMS = {
     'firsts':    {'glass': [(0.14, -1.45, 0.45), (0.55, -1.3, 0.45), (0.96, -1.15, 0.45)], 'frame': False, 'frost_out': 0.002, 'W0': 2.2, 'W1': 1.25, 'elev': 0.2,
                   'teams': ['forest-loss', 'physics-engine', 'signwise']},
     'robot':     {'glass': [(-3.45, 1.33, 3.16)], 'sill_out': 0.055, 'prop_scale': 1.3, 'arch': True, 'clip_keep': 0.172, 'clear_front': 0.15, 'W0': 1.55, 'W1': 1.2, 'elev': 0.1, 'lens': 20, 'arc': 0.6, 'teams': ['brita-robot']},   # the bakery stands close in front: a wide lens from the gap
-    'watif':     {'glass': [(0.21, 2.33, 2.08)], 'W0': 1.55, 'W1': 1.25, 'elev': 0.12, 'teams': ['watif']},
+    'watif':     {'glass': [(0.21, 2.33, 2.08)], 'prop_scale': 1.25, 'W0': 1.55, 'W1': 1.25, 'elev': 0.12, 'teams': ['watif']},
     'saas':      {'glass': [(0.21, 2.33, 3.28)], 'W0': 1.55, 'W1': 1.25, 'elev': 0.12, 'teams': ['saas']},
     # the red bay's front and side glass (rain) and the casement to its right (fire)
     'lilies':    {'glass': [(3.49, -0.14, 1.97), (3.79, 0.01, 1.97), (4.26, 0.28, 1.95)], 'frame': False, 'frost_out': 0.002, 'keep_mull': [False, False, True],
@@ -150,6 +150,89 @@ def flip_calendar(p, yaw):
     limb(P(0.06, -0.01, 0.002), P(0.075, -0.05, 0.004), 0.003, solid('zp_pencil', (0.9, 0.7, 0.1), 0.5))
 
 
+
+def _screen_mat(name, path, strength=1.4):
+    if name in bpy.data.materials: return bpy.data.materials[name]
+    m, n, l, b = node_mat(name)
+    t = n.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(path, check_existing=True)
+    l.new(t.outputs['Color'], b.inputs['Base Color']); l.new(t.outputs['Color'], b.inputs['Emission Color'])
+    b.inputs['Emission Strength'].default_value = strength; b.inputs['Roughness'].default_value = 0.15
+    b.inputs['Coat Weight'].default_value = 0.6; b.inputs['Coat Roughness'].default_value = 0.05
+    return m
+
+
+def _uv_box(name, loc, size, mat, M):
+    """A thin box whose top face carries the whole image (u along x, v along y)."""
+    import bmesh
+    me = bpy.data.meshes.new(name); bm = bmesh.new(); uv = bm.loops.layers.uv.new('UVMap')
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts: v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2]))
+    for f in bm.faces:
+        for lp in f.loops:
+            lp[uv].uv = (0.5 - lp.vert.co.x / size[0], lp.vert.co.y / size[1] + 0.5)
+    bm.to_mesh(me); bm.free(); me.materials.append(mat)
+    o = link(bpy.data.objects.new(name, me)); o.matrix_world = Matrix.Translation(loc) @ M.to_4x4()
+    return o
+
+
+def watif_set(p, yaw):
+    """WatIf on the sill: a laptop open on the term planner (courses by
+    term, a "what if" branch, an API call underneath), the university's
+    course calendar open beside it with lines highlighted, the deadline
+    flip calendar, a pencil and a mug."""
+    import os
+    R = Matrix.Rotation(yaw, 3, 'Z'); P = lambda x, y, z: p + R @ Vector((x, y, z))
+    alu = solid('zp_lap_alu', (0.55, 0.56, 0.58), 0.28, metal=1.0)
+    keys = solid('zp_lap_keys', (0.03, 0.03, 0.035), 0.6)
+    # laptop, turned a little towards the room
+    Q = R @ Matrix.Rotation(-0.2, 3, 'Z'); o = P(0.01, 0.035, 0.0)
+    Pq = lambda x, y, z: o + Q @ Vector((x, y, z))
+    lw, ld = 0.12, 0.08
+    b_ = box('zp_lap_base', Pq(0, 0, 0.003), (lw, ld, 0.006), alu, bevel=0.002); b_.rotation_euler = Q.to_euler()
+    b_ = box('zp_lap_kb', Pq(0, 0.008, 0.0061), (lw * 0.86, ld * 0.42, 0.0006), keys, bevel=0); b_.rotation_euler = Q.to_euler()
+    for r in range(5):        # rows of keys
+        for k in range(13):
+            b_ = box('zp_lap_key', Pq(-lw * 0.4 + k * lw * 0.8 / 12, -0.004 + r * 0.0058, 0.0066), (0.0062, 0.0048, 0.0008), solid('zp_keycap', (0.07, 0.07, 0.08), 0.55), bevel=0.0004)
+            b_.rotation_euler = Q.to_euler()
+    b_ = box('zp_lap_pad', Pq(0, -0.026, 0.00615), (0.04, 0.022, 0.0004), solid('zp_pad', (0.5, 0.51, 0.53), 0.3, metal=0.8), bevel=0.0005); b_.rotation_euler = Q.to_euler()
+    open_ = math.radians(100)
+    H = Q @ Matrix.Rotation(open_ - math.pi / 2, 3, 'X') @ Matrix.Rotation(math.pi / 2, 3, 'X')
+    hinge = Pq(0, ld / 2, 0.006)
+    lid_c = hinge + H @ Vector((0, 0.039, 0.0))
+    b_ = box('zp_lap_lid', lid_c - (H @ Vector((0, 0, 0.0025))), (lw, 0.078, 0.004), alu, bevel=0.002); b_.rotation_euler = H.to_euler()
+    b_ = box('zp_lap_bezel', lid_c + (H @ Vector((0, 0, -0.0002))), (lw * 0.97, 0.075, 0.0006), keys, bevel=0); b_.rotation_euler = H.to_euler()
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'textures', 'watif_screen.png')
+    _uv_box('zp_lap_screen', lid_c + (H @ Vector((0, 0.001, 0.0002))), (lw * 0.9, 0.066, 0.0004), _screen_mat('zp_watif_screen', path), H @ Matrix.Rotation(math.pi, 3, 'X') @ Matrix.Rotation(math.pi, 3, 'Z'))
+    # the course calendar, open flat in front-left, two pages of lines, some highlighted
+    paper = varied('zp_paper2', (0.9, 0.88, 0.82), 0.03, 0.85)
+    ink = solid('zp_ink2', (0.22, 0.22, 0.25), 0.6)
+    hl = solid('zp_hl', (0.98, 0.9, 0.2), 0.6)
+    Qb = R @ Matrix.Rotation(0.18, 3, 'Z'); ob = P(-0.12, -0.0, 0.0)
+    Pb = lambda x, y, z: ob + Qb @ Vector((x, y, z))
+    for sg in (-1, 1):
+        b_ = box('zp_book_page', Pb(sg * 0.026, 0, 0.003 + 0.0015 * (1 - abs(sg))), (0.05, 0.068, 0.005), paper, bevel=0.0015)
+        b_.rotation_euler = (Qb @ Matrix.Rotation(-sg * 0.05, 3, 'Y')).to_euler()
+        for r in range(11):
+            ln = 0.03 + 0.012 * ((r * 7 + sg) % 3) / 2
+            y = 0.027 - r * 0.0053
+            b_ = box('zp_book_line', Pb(sg * 0.026 - 0.018 + ln / 2, y, 0.0058 + sg * 0.0), (ln, 0.0011, 0.0003), ink, bevel=0)
+            b_.rotation_euler = (Qb @ Matrix.Rotation(-sg * 0.05, 3, 'Y')).to_euler()
+            if (sg, r) in ((-1, 3), (1, 6), (1, 7), (-1, 9)):
+                b_ = box('zp_book_hl', Pb(sg * 0.026 - 0.018 + ln / 2, y, 0.0059), (ln + 0.003, 0.0038, 0.0002), hl, bevel=0)
+                b_.rotation_euler = (Qb @ Matrix.Rotation(-sg * 0.05, 3, 'Y')).to_euler()
+    b_ = box('zp_book_cover', Pb(0, 0, 0.0009), (0.106, 0.072, 0.0018), solid('zp_bookc', (0.12, 0.08, 0.32), 0.6), bevel=0.0008); b_.rotation_euler = Qb.to_euler()
+    limb(Pb(0.05, -0.03, 0.007), Pb(0.075, -0.05, 0.004), 0.0028, solid('zp_hlpen', (0.98, 0.85, 0.1), 0.45))
+    # the deadline calendar, at the far left
+    flip_calendar(P(-0.2, 0.03, 0.0), yaw + 0.25)
+    # a mug at the right
+    mug = varied('zp_mug', (0.78, 0.74, 0.66), 0.03, 0.3)
+    cyl('zp_mug', P(0.115, 0.03, 0.03), 0.021, 0.06, mug, verts=32, bevel=0.0015)
+    cyl('zp_coffee', P(0.115, 0.03, 0.0575), 0.0185, 0.002, solid('zp_coffee', (0.12, 0.06, 0.03), 0.15), verts=32)
+    h = cyl('zp_handle', P(0.115 + 0.025, 0.03, 0.032), 0.012, 0.006, mug, verts=20, bevel=0.002)
+    h.rotation_euler = (R @ Matrix.Rotation(math.pi / 2, 3, 'X')).to_euler()
+    b_ = box('zp_mug_logo', P(0.115, 0.03 - 0.0212, 0.032), (0.016, 0.0006, 0.016), solid('zp_logo', (0.95, 0.72, 0.15), 0.4), bevel=0); b_.rotation_euler = (0, 0, yaw)
+    return o
+
 def mug_and_notes(p, yaw):
     R = Matrix.Rotation(yaw, 3, 'Z'); P = lambda x, y, z: p + R @ Vector((x, y, z))
     mug = varied('zp_mug', (0.2, 0.36, 0.5), 0.04, 0.35)
@@ -175,51 +258,111 @@ def _tube(name, a, b, r, wall, mat, verts=48):
     return o
 
 
+def crawler(Pq, rot, body, finished=True):
+    """One pipe-crawler robot, about 6 cm long, built in its own frame (x
+    forward, z up, sitting on z=0): a printed capsule body with a seam and a
+    screwed-down hatch, four wheels splayed outward the way crawlers grip a
+    pipe wall, knobbly tyres, a camera in the nose ringed with LEDs, side
+    vents over the motors, a tether port and stub antenna at the back. An
+    unfinished one has its hatch off (board and wires showing), one wheel
+    missing and its print supports still on."""
+    import design_props as DP
+    Y = lambda extra=Matrix.Identity(3): rot(Matrix.Rotation(math.pi / 2, 3, 'Y') @ extra)
+    X = lambda extra=Matrix.Identity(3): rot(Matrix.Rotation(math.pi / 2, 3, 'X') @ extra)
+    dark = DP._layered('zp_pla_k', (0.06, 0.06, 0.065))
+    steel = solid('zp_screw', (0.7, 0.7, 0.72), 0.25, metal=1.0)
+    zc, rr, L = 0.02, 0.0135, 0.046
+    c = cyl('zp_bot', Pq(0, 0, zc), rr, L, body, verts=40, bevel=0.002); c.rotation_euler = Y()
+    sphere('zp_nose', Pq(L / 2, 0, zc), rr, body, 24, (0.55, 1.0, 1.0))
+    c = cyl('zp_tail', Pq(-L / 2 - 0.002, 0, zc), rr * 0.96, 0.004, dark, verts=40, bevel=0.0012); c.rotation_euler = Y()
+    c = cyl('zp_seam', Pq(0.004, 0, zc), rr + 0.0004, 0.0012, dark, verts=40); c.rotation_euler = Y()
+    # wheels: splayed 20 degrees, knobbly tyres, five-spoke printed hubs
+    tyre = varied('zp_tyre', (0.03, 0.03, 0.03), 0.02, 0.85, bump=0.9, bump_scale=900)
+    hub = DP._layered('zp_hub', (0.92, 0.9, 0.85))
+    for i, dx in enumerate((-0.015, 0.015)):
+        for sy in (-1, 1):
+            if not finished and (i, sy) == (0, 1): continue
+            sp = Matrix.Rotation(sy * 0.35, 3, 'X')
+            ctr = Pq(dx, sy * 0.0175, 0.0095)
+            c = cyl('zp_wheel', ctr, 0.0095, 0.007, tyre, verts=32, bevel=0.0018); c.rotation_euler = rot(sp @ Matrix.Rotation(math.pi / 2, 3, 'X'))
+            c = cyl('zp_hub', Pq(dx, sy * 0.0215, 0.0095), 0.0045, 0.0016, hub, verts=20); c.rotation_euler = rot(sp @ Matrix.Rotation(math.pi / 2, 3, 'X'))
+            sphere('zp_nut', Pq(dx, sy * 0.0226, 0.0095), 0.0014, steel, 6)
+            # the motor pod each wheel hangs off
+            b_ = box('zp_pod', Pq(dx, sy * 0.011, 0.012), (0.011, 0.007, 0.008), dark, bevel=0.0015); b_.rotation_euler = rot()
+    # side vents over the motors
+    for sy in (-1, 1):
+        for k in range(3):
+            b_ = box('zp_vent', Pq(-0.006 + k * 0.006, sy * (rr - 0.0005), zc + 0.003), (0.0028, 0.0012, 0.006), dark, bevel=0.0004); b_.rotation_euler = rot()
+    if finished:
+        # the hatch, screwed down at four corners
+        b_ = box('zp_hatch', Pq(-0.006, 0, zc + rr - 0.0012), (0.026, 0.016, 0.0028), dark, bevel=0.0012); b_.rotation_euler = rot()
+        for hx in (-0.017, 0.005):
+            for hy in (-0.006, 0.006):
+                c = cyl('zp_screw', Pq(hx, hy, zc + rr + 0.0003), 0.0011, 0.0008, steel, verts=10)
+                c.rotation_euler = rot()
+        # camera in the nose, a ring of LEDs round it
+        c = cyl('zp_cam', Pq(L / 2 + rr * 0.48, 0, zc), 0.0052, 0.004, solid('zp_camk', (0.02, 0.02, 0.025), 0.2), verts=24); c.rotation_euler = Y()
+        c = cyl('zp_lens', Pq(L / 2 + rr * 0.48 + 0.0022, 0, zc), 0.0032, 0.0008, solid('zp_lensg', (0.03, 0.05, 0.09), 0.03, coat=1.0), verts=24); c.rotation_euler = Y()
+        led = solid('zp_ledw', (1, 0.95, 0.85), 0.3, emit=(1, 0.93, 0.8), strength=6.0)
+        for k in range(6):
+            a = k * math.pi / 3 + 0.5
+            sphere('zp_led', Pq(L / 2 + rr * 0.4, math.cos(a) * 0.0082, zc + math.sin(a) * 0.0082), 0.0013, led, 8)
+        sphere('zp_status', Pq(-0.019, 0.007, zc + rr - 0.0005), 0.0011, solid('zp_ledg', (0.2, 1, 0.4), 0.3, emit=(0.2, 1, 0.4), strength=4.0), 6)
+        # tether port and a stub antenna at the back
+        c = cyl('zp_port', Pq(-L / 2 - 0.005, 0, zc - 0.003), 0.0028, 0.004, steel, verts=16); c.rotation_euler = Y()
+        limb(Pq(-L / 2 - 0.004, 0, zc), Pq(-L / 2 - 0.006, 0, zc + 0.024), 0.0009, dark)
+        sphere('zp_ant', Pq(-L / 2 - 0.006, 0, zc + 0.0245), 0.0016, dark, 8)
+        # the tether itself, coiling off behind it
+        tether = solid('zp_tether', (0.85, 0.85, 0.82), 0.5)
+        pts = [Pq(-L / 2 - 0.007, 0, zc - 0.003)] + [Pq(-L / 2 - 0.02 - k * 0.012, 0.012 * math.sin(k * 1.3), 0.0015) for k in range(6)]
+        pts[1] = Pq(-L / 2 - 0.016, 0.002, 0.008)
+        for q0, q1 in zip(pts, pts[1:]): limb(q0, q1, 0.0011, tether)
+    else:
+        # hatch off: the board and its wires inside, and the print supports underneath
+        b_ = box('zp_pcb', Pq(-0.004, 0, zc + rr - 0.004), (0.03, 0.017, 0.0012), DP._pcb(), bevel=0.0003); b_.rotation_euler = rot()
+        b_ = box('zp_chip', Pq(-0.002, 0.002, zc + rr - 0.0028), (0.006, 0.006, 0.0012), solid('zp_chipk', (0.03, 0.03, 0.035), 0.4), bevel=0); b_.rotation_euler = rot()
+        b_ = box('zp_hole', Pq(-0.004, 0, zc + rr - 0.0008), (0.032, 0.019, 0.0006), solid('zp_holek', (0.01, 0.01, 0.012), 0.9), bevel=0); b_.rotation_euler = rot()
+        red, blk = solid('dt_wire_r', (0.7, 0.06, 0.05), 0.4), solid('dt_wire_k', (0.03, 0.03, 0.03), 0.4)
+        for m_, dy in ((red, -0.003), (blk, 0.003)):
+            limb(Pq(-0.012, dy, zc + rr - 0.003), Pq(-0.016, dy * 2, zc + rr + 0.008), 0.0007, m_)
+            limb(Pq(-0.016, dy * 2, zc + rr + 0.008), Pq(-0.03, dy * 3, zc + rr + 0.004), 0.0007, m_)
+        for sx in (-0.012, 0.0, 0.012):
+            c = cyl('zp_support', Pq(sx, 0, 0.0035), 0.0012, 0.007, body, verts=8); c.rotation_euler = rot()
+        # an empty axle where the missing wheel goes
+        c = cyl('zp_axle', Pq(-0.015, 0.018, 0.0095), 0.0012, 0.008, steel, verts=10); c.rotation_euler = X()
+
+
 def pipe_robot(p, yaw):
     """The pipe robots on the sill: a length of clear acrylic test pipe with a
-    T branch, one small 3D-printed robot rolling out of its end (orange PLA,
-    four little wheels, a camera and a headlight at the front), and a spare
-    printed wheel and a grey prototype shell beside it."""
+    riser, one finished crawler rolling out of its end (orange PLA), and an
+    unfinished grey prototype beside it with its hatch off and a spare wheel."""
     import design_props as DP
     R = Matrix.Rotation(yaw, 3, 'Z'); P = lambda x, y, z: p + R @ Vector((x, y, z))
-    rv = lambda v: R @ Vector(v)
     acr = solid('zp_acrylic', (0.92, 0.95, 0.96), 0.04)
     ab = acr.node_tree.nodes['Principled BSDF']; ab.inputs['Transmission Weight'].default_value = 0.92; ab.inputs['IOR'].default_value = 1.49
-    r = 0.026
     r = 0.022
-    _tube('zp_pipe', P(-0.17, 0.01, r + 0.002), P(0.04, 0.01, r + 0.002), r, 0.002, acr)
-    _tube('zp_pipe', P(-0.08, 0.01, 2 * r), P(-0.08, 0.01, 0.085), r, 0.002, acr)    # a short riser, the branch going up
+    x0, x1, xr = -0.125, 0.04, -0.055
+    _tube('zp_pipe', P(x0, 0.01, r + 0.002), P(x1, 0.01, r + 0.002), r, 0.002, acr)
+    _tube('zp_pipe', P(xr, 0.01, 2 * r), P(xr, 0.01, 0.085), r, 0.002, acr)    # a short riser, the branch going up
     grey = solid('zp_collar', (0.32, 0.33, 0.35), 0.45)
-    for x_ in (-0.17, -0.105, -0.055):    # couplings, and the tee's collar
+    for x_ in (x0, xr - 0.025, xr + 0.025):    # couplings, and the tee's collar
         c = cyl('zp_collar', P(x_, 0.01, r + 0.002), r + 0.0035, 0.007, grey, verts=40)
         c.rotation_euler = (R @ Matrix.Rotation(math.pi / 2, 3, 'Y')).to_euler()
-    cyl('zp_collar', P(-0.08, 0.01, 2 * r + 0.012), r + 0.0035, 0.007, grey, verts=40); cyl('zp_collar', P(-0.08, 0.01, 0.082), r + 0.0035, 0.007, grey, verts=40)
-    for k in range(9):     # printed distance marks along the test pipe
-        box('zp_mark', P(-0.16 + k * 0.022, 0.01 - r - 0.0004, r + 0.002 - 0.004 + 0.008 * (k % 2 == 0)), (0.0008, 0.0006, 0.008 + 0.006 * (k % 2 == 0)), solid('zp_markk', (0.05, 0.05, 0.05), 0.5), bevel=0).rotation_euler = (0, 0, yaw)
-    # the robot, nose out of the pipe end, turned a little towards the room
-    a = 0.35
-    Q = Matrix.Rotation(yaw - a, 3, 'Z'); o = P(0.07, -0.012, 0.0)
-    Pq = lambda x, y, z: o + Q @ Vector((x, y, z))
-    rot = lambda extra=Matrix.Identity(3): (Q @ extra).to_euler()
-    pla = DP._layered('zp_pla', (0.85, 0.32, 0.08))
-    b_ = box('zp_bot', Pq(0, 0, 0.017), (0.052, 0.032, 0.018), pla, bevel=0.006, seg=3); b_.rotation_euler = rot()
-    b_ = box('zp_botlid', Pq(-0.004, 0, 0.027), (0.036, 0.024, 0.004), DP._layered('zp_pla_k', (0.06, 0.06, 0.065)), bevel=0.0015); b_.rotation_euler = rot()
-    tyre = varied('zp_tyre', (0.03, 0.03, 0.03), 0.02, 0.85, bump=0.4, bump_scale=1400)
+    cyl('zp_collar', P(xr, 0.01, 2 * r + 0.012), r + 0.0035, 0.007, grey, verts=40); cyl('zp_collar', P(xr, 0.01, 0.082), r + 0.0035, 0.007, grey, verts=40)
+    for k in range(7):     # printed distance marks along the test pipe
+        box('zp_mark', P(x0 + 0.01 + k * 0.022, 0.01 - r - 0.0004, r + 0.002 - 0.004 + 0.008 * (k % 2 == 0)), (0.0008, 0.0006, 0.008 + 0.006 * (k % 2 == 0)), solid('zp_markk', (0.05, 0.05, 0.05), 0.5), bevel=0).rotation_euler = (0, 0, yaw)
+    # the finished robot, nose out of the pipe end, turned a little towards the room
+    Q = Matrix.Rotation(yaw - 0.35, 3, 'Z'); o = P(0.072, -0.012, 0.0)
+    crawler(lambda x, y, z: o + Q @ Vector((x, y, z)), lambda extra=Matrix.Identity(3): (Q @ extra).to_euler(),
+            DP._layered('zp_pla', (0.85, 0.32, 0.08)), True)
+    # the grey prototype, sitting square on the sill past the pipe's far end, and its spare wheel
+    Q2 = Matrix.Rotation(yaw + 0.25, 3, 'Z'); o2 = P(-0.162, 0.012, 0.0)
+    crawler(lambda x, y, z: o2 + Q2 @ Vector((x, y, z)), lambda extra=Matrix.Identity(3): (Q2 @ extra).to_euler(),
+            DP._layered('zp_pla_g', (0.55, 0.56, 0.58)), False)
+    tyre = varied('zp_tyre', (0.03, 0.03, 0.03), 0.02, 0.85, bump=0.9, bump_scale=900)
     hub = DP._layered('zp_hub', (0.92, 0.9, 0.85))
-    for dx in (-0.017, 0.017):
-        for sy in (-1, 1):
-            c = cyl('zp_wheel', Pq(dx, sy * 0.019, 0.009), 0.009, 0.007, tyre, verts=28, bevel=0.0015); c.rotation_euler = rot(Matrix.Rotation(math.pi / 2, 3, 'X'))
-            c = cyl('zp_hub', Pq(dx, sy * 0.0228, 0.009), 0.004, 0.0015, hub, verts=16); c.rotation_euler = rot(Matrix.Rotation(math.pi / 2, 3, 'X'))
-    c = cyl('zp_cam', Pq(0.027, 0, 0.02), 0.0045, 0.004, solid('zp_camk', (0.02, 0.02, 0.025), 0.2), verts=20); c.rotation_euler = rot(Matrix.Rotation(math.pi / 2, 3, 'Y'))
-    c = cyl('zp_lens', Pq(0.0292, 0, 0.02), 0.0028, 0.0008, solid('zp_lensg', (0.03, 0.05, 0.09), 0.03, coat=1.0), verts=20); c.rotation_euler = rot(Matrix.Rotation(math.pi / 2, 3, 'Y'))
-    for sy in (-1, 1):
-        sphere('zp_led', Pq(0.0268, sy * 0.01, 0.013), 0.0018, solid('zp_ledw', (1, 0.95, 0.85), 0.3, emit=(1, 0.93, 0.8), strength=6.0), 8)
-    sphere('zp_status', Pq(-0.014, 0.008, 0.0296), 0.0012, solid('zp_ledg', (0.2, 1, 0.4), 0.3, emit=(0.2, 1, 0.4), strength=4.0), 6)
-    # a spare printed wheel and a grey prototype shell, still with its support stubs
-    c = cyl('zp_spare', P(-0.2, -0.025, 0.0036), 0.009, 0.007, tyre, verts=28, bevel=0.0015)
-    c = cyl('zp_sparehub', P(-0.2, -0.025, 0.0075), 0.004, 0.0015, hub, verts=16)
-    b_ = box('zp_proto', P(-0.215, 0.02, 0.009), (0.046, 0.028, 0.016), DP._layered('zp_pla_g', (0.55, 0.56, 0.58)), bevel=0.005); b_.rotation_euler = (R @ Matrix.Rotation(0.5, 3, 'Z')).to_euler()
-    return b_
+    cyl('zp_spare', P(-0.1, -0.018, 0.0036), 0.0095, 0.007, tyre, verts=32, bevel=0.0018)
+    cyl('zp_sparehub', P(-0.1, -0.018, 0.0075), 0.0045, 0.0016, hub, verts=20)
 
 
 def potted_lily(p):
@@ -286,6 +429,50 @@ def _M(p, yaw, extra=None, at=(0, 0, 0)):
     return M @ extra if extra is not None else M
 
 
+
+def carved_spoon(p, yaw, L=0.088):
+    """A small carved wooden spoon lying face up: an oval bowl with a real
+    dish cut into it, a neck, and a flat handle that thickens towards the
+    end, all resting on the surface at p. Light wood, end grain darker."""
+    import bmesh
+    wood = varied('zp_spoonwood', (0.42, 0.25, 0.12), 0.08, 0.55, bump=0.35, bump_scale=420)
+    R = Matrix.Rotation(yaw, 3, 'Z')
+    bl, bw, bt = L * 0.32, L * 0.21, 0.0075          # bowl length, width, depth
+    # handle: lofted ellipses from the neck to the rounded end
+    me = bpy.data.meshes.new('zp_spoon'); bm = bmesh.new()
+    rings = []; n = 14; seg = 18
+    for i in range(seg + 1):
+        t = i / seg
+        x = -bl * 0.42 - t * (L - bl * 0.9)
+        w = 0.0042 + 0.0028 * t if t < 0.95 else 0.007 * math.sqrt(max(0.0, 1 - (t - 0.95) / 0.05)) + 0.0006
+        th = 0.0022 + 0.0008 * t
+        ring = [bm.verts.new((x, math.cos(2 * math.pi * k / n) * w, th + math.sin(2 * math.pi * k / n) * th)) for k in range(n)]
+        rings.append(ring)
+    for r0, r1 in zip(rings, rings[1:]):
+        for k in range(n):
+            bm.faces.new((r0[k], r0[(k + 1) % n], r1[(k + 1) % n], r1[k]))
+    bm.faces.new(rings[-1][::-1]); bm.faces.new(rings[0])
+    bm.to_mesh(me); bm.free()
+    for f in me.polygons: f.use_smooth = True
+    me.materials.append(wood)
+    h = link(bpy.data.objects.new('zp_spoon', me))
+    h.matrix_world = Matrix.Translation(p) @ R.to_4x4()
+    # bowl: a flattened ellipsoid with a shallower one cut out of its top
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=20, radius=1, location=(0, 0, 0))
+    b = bpy.context.active_object; b.name = 'zp_spoon_bowl'
+    b.scale = (bl / 2, bw / 2, bt / 2); b.location = p + R @ Vector((0, 0, bt / 2))
+    b.rotation_euler = (0, 0, yaw)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=20, radius=1, location=(0, 0, 0))
+    cut = bpy.context.active_object; cut.name = 'zp_spoon_cut'
+    cut.scale = (bl / 2 * 0.86, bw / 2 * 0.82, bt / 2 * 0.8); cut.location = p + R @ Vector((0.0005, 0, bt * 0.82))
+    cut.rotation_euler = (0, 0, yaw)
+    md = b.modifiers.new('dish', 'BOOLEAN'); md.operation = 'DIFFERENCE'; md.object = cut; md.solver = 'EXACT'
+    cut.hide_render = True; cut.hide_viewport = True
+    b.data.materials.append(wood)
+    for f in b.data.polygons: f.use_smooth = True
+    return b
+
+
 def soup_bowl(p, yaw):
     """A bowl of soup someone's been given: a carved wooden bowl (scanned)
     full of tomato soup with a swirl of cream, a wooden spoon resting in it,
@@ -327,11 +514,20 @@ def soup_bowl(p, yaw):
     soup.node_tree.nodes['Principled BSDF'].inputs['Subsurface Weight'].default_value = 0.15
     me.materials.append(soup); link(bpy.data.objects.new('zp_soup', me))
     cream = solid('zp_cream', (0.95, 0.9, 0.8), 0.3)
-    for k in range(12):
-        a_ = k * 0.62; rr = 0.003 + k * 0.0016
-        sphere('zp_cream', mid + Vector((rr * math.cos(a_), rr * math.sin(a_), 0.0004)), 0.0026, cream, 8, (1.3, 1.3, 0.15))
+    # a swirl of cream: one continuous spiral, half sunk into the soup
+    import random as _r
+    rg = _r.Random(7)
+    pts = []; ang = 0.4
+    for k in range(30):
+        rad = 0.002 + k * 0.00062 + rg.uniform(-0.0004, 0.0004)
+        ang += 0.36 + rg.uniform(-0.06, 0.06)
+        pts.append(mid + Vector((rad * math.cos(ang), rad * math.sin(ang), 0.0002)))
+    for k, (q0, q1) in enumerate(zip(pts, pts[1:])):
+        wdt = 0.0016 * (1 - k / 34) + 0.0005
+        limb(q0, q1, wdt, cream)
+        sphere('zp_cream', q1, wdt * 1.05, cream, 8, (1, 1, 0.45))
     # the spoon lies flat on the stone beside the bowl, ready to use
-    BK.place('wooden_spoon', 'zp_spoon', _M(P(0.088, -0.03, 0.0005), yaw + 0.75), size=(None, 0.1, None))
+    carved_spoon(P(0.082, -0.034, 0.0), yaw + 2.5)
     # a bread roll on the cloth
     BK.place('hamburger_buns', 'zp_bread', _M(P(-0.048, 0.008, 0.0055), yaw + 0.5), size=(0.05, None, None), pick=lambda nm: nm.endswith('_01'))
     return mid
@@ -421,7 +617,7 @@ def place_all(sc, toward):
             yaw = math.atan2(n.y, n.x) + math.pi / 2
             before = set(bpy.data.objects.keys())
             if zid == 'robot': at = sp + t * (w * 0.2); glass_of_water(at)
-            elif zid == 'watif': at = sp - t * (w * 0.26); flip_calendar(at, yaw)
+            elif zid == 'watif': at = sp + t * (w * 0.04); watif_set(at, yaw)
             elif zid == 'saas': at = sp + t * (w * 0.25); mug_and_notes(at, yaw)
             elif zid == 'swarm': at = sp + t * (w * 0.08); pipe_robot(at, yaw)
             elif zid == 'community' and k == 0:

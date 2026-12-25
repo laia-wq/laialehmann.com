@@ -84,13 +84,13 @@ def _anod(name, col):
     return m
 
 
-def drone_frame(origin, yaw):
+def drone_frame(origin, yaw, lean=62):
     """A 5-inch freestyle quad leaning back against the glass: a true-X
     carbon frame with rounded arm tips, four brushless motors (anodised bells
     over copper windings), tinted tri-blade props, a stack with its little
     boards, a GoPro-style camera in an orange TPU mount on top, the LiPo
     strapped underneath, and a stubby antenna out the back."""
-    P, rot = _frame(origin, yaw, math.radians(62))
+    P, rot = _frame(origin, yaw, math.radians(lean))
     carbon = _carbon()
     alu = solid('dt_alu', (0.62, 0.62, 0.64), 0.3, metal=1.0)
     bell = _anod('dt_bell2', (0.62, 0.08, 0.06))
@@ -373,7 +373,7 @@ def place_all(sc):
                 L = bpy.data.lights.new('room', 'POINT'); L.energy = 16; L.color = (1.0, 0.78, 0.5)
                 link(bpy.data.objects.new('room', L)).location = (c.x, c.y + 0.4, c.z)
     print('DESIGN panes', [o.name for o in panes], 'lit from', lit.name if lit else None)
-    drone_frame((WIN_U[0] - 0.07, A_FACE_Y - 0.01, SILL_Z + 0.105), 0.0)
+    drone_frame((WIN_U[0] - 0.07, A_FACE_Y - 0.045, SILL_Z + 0.06), 0.0, lean=30)
     _b = set(bpy.data.objects.keys())
     rp = Vector((WIN_U[1] - 0.02, A_FACE_Y - 0.06, SILL_Z))
     test_rover(tuple(rp), math.radians(-155))

@@ -761,31 +761,75 @@ function desk(room: Element) {
   lid.setAttribute('d', 'M 150 290 L 196 290 L 205 246 L 202 244 Z');                     // laptop
 }
 
-/** Waterloo API + WatIf: someone at a laptop under a wall calendar; days get
- *  ticked off one by one, then the page is flipped up for a fresh month. */
+/** Waterloo API + WatIf: someone at a laptop under a wall plan of terms.
+ *  As she types, courses drop into four term columns; she sits back, hand to
+ *  chin (what if?), and the last two terms slide away while a different path
+ *  branches in. A nod, back to typing, and the plan fades to start again. */
 export const calendarPlay: Play = (svg, PW) => {
   const { room } = stage(svg, PW);
   desk(room);
   const who = person(room, { hair: 'long', build: 0.95 });
-  const page = el('g', {}, room);
-  el('rect', { x: 150, y: 60, width: 130, height: 110, rx: 3, fill: 'none', 'stroke-width': 4 }, page);
-  el('rect', { x: 150, y: 60, width: 130, height: 18, stroke: 'none' }, page);
-  const ticks: Element[] = [];
-  for (let r = 0; r < 4; r++) for (let k = 0; k < 6; k++) {
-    el('rect', { x: 158 + k * 20, y: 86 + r * 20, width: 14, height: 14, fill: 'none', 'stroke-width': 1.5 }, page);
-    ticks.push(el('path', { d: `M ${160 + k * 20} ${93 + r * 20} l 4 5 l 8 -10`, fill: 'none', 'stroke-width': 3, opacity: 0 }, page));
+  const board = el('g', {}, room);
+  const COLS = [146, 182, 218, 254], CW = 30;
+  for (const x of COLS) {
+    el('rect', { x, y: 44, width: CW, height: 6, rx: 2, stroke: 'none' }, board);          // term label
+    el('path', { d: `M ${x - 2} 56 L ${x - 2} 206`, fill: 'none', 'stroke-width': 1.2, opacity: 0.5 }, board);
   }
-  const LOOP = 12;
+  type Blk = { g: Element; t0: number };
+  const first: Blk[] = [], alt: Blk[] = [];
+  const heights = [[30, 22, 34], [26, 34, 24], [34, 26, 28], [22, 30, 32]];
+  let k = 0;
+  COLS.forEach((x, c) => {
+    let y = 60;
+    heights[c].forEach((h) => {
+      const g = el('g', {}, board);
+      el('rect', { x: x + 1, y, width: CW - 2, height: h, rx: 4, stroke: 'none' }, g);
+      el('rect', { x: x + 5, y: y + 6, width: 14, height: 2.4, rx: 1, fill: '#f4e1c0', stroke: 'none', opacity: 0.0 }, g);
+      first.push({ g, t0: 0.4 + k * 0.42 }); k++;
+      y += h + 8;
+    });
+  });
+  // the other path: fewer, longer courses in the last two terms
+  const altH = [[44, 40], [38, 50]];
+  [COLS[2], COLS[3]].forEach((x, c) => {
+    let y = 60;
+    altH[c].forEach((h, i) => {
+      const g = el('g', { opacity: 0 }, board);
+      el('rect', { x: x + 1, y, width: CW - 2, height: h, rx: 6, stroke: 'none' }, g);
+      alt.push({ g, t0: 8.0 + (c * 2 + i) * 0.35 });
+      y += h + 10;
+    });
+  });
+  const fork = el('path', { d: `M ${COLS[1] + CW} 120 C 212 120 210 84 ${COLS[2] + 2} 84 M ${COLS[1] + CW} 120 C 212 120 210 150 ${COLS[2] + 2} 150`,
+    fill: 'none', 'stroke-width': 2.4, 'stroke-dasharray': '120', 'stroke-dashoffset': '120' }, board);
+  const q = el('text', { x: 112, y: 150, 'font-size': 44, 'font-weight': 700, 'font-family': 'Georgia, serif', stroke: 'none', opacity: 0 }, room);
+  q.textContent = '?';
+  const LOOP = 14;
   return (time: number) => {
     const t = time % LOOP;
-    const typing = Math.sin(time * 14) * 2;
-    const n = Math.floor(Math.min(9.2, t) / 0.95);
-    ticks.forEach((k, i) => k.setAttribute('opacity', i < n ? '1' : '0'));
-    const flip = seg(t, 10.2, 11.4);
-    page.setAttribute('transform', `translate(0 ${-flip * 160}) `);
-    page.setAttribute('opacity', String(1 - flip * 0.9 + seg(t, 11.5, 12) * 0.9));
-    who({ x: 84, face: 1, walk: 0, ph: 0, sit: true, hipY: 296, lean: 6, look: t > 9 && t < 10.5 ? 0.35 : -0.1,
-      hand: [164 + typing, 284], hand2: [154 - typing, 286] });
+    const reset = seg(t, 12.6, 13.6);
+    first.forEach(({ g, t0 }, i) => {
+      const inn = seg(t, t0, t0 + 0.45);
+      const away = i >= 6 ? seg(t, 7.0, 7.8) : 0;
+      g.setAttribute('transform', `translate(${away * 40} ${(1 - inn) * -22})`);
+      g.setAttribute('opacity', String(inn * (1 - away) * (1 - reset)));
+    });
+    alt.forEach(({ g, t0 }) => {
+      const inn = seg(t, t0, t0 + 0.5);
+      g.setAttribute('transform', `translate(${(1 - inn) * -18} 0)`);
+      g.setAttribute('opacity', String(inn * (1 - reset)));
+    });
+    fork.setAttribute('stroke-dashoffset', String(120 * (1 - seg(t, 7.4, 8.4))));
+    fork.setAttribute('opacity', String(1 - reset));
+    const think = seg(t, 5.6, 6.3) * (1 - seg(t, 7.6, 8.2));
+    q.setAttribute('opacity', String(think));
+    q.setAttribute('transform', `translate(0 ${-think * 6})`);
+    const typing = t < 5.6 || t > 9.8 ? Math.sin(time * 14) * 2 : 0;
+    const nod = Math.sin(seg(t, 9.0, 9.8) * Math.PI * 2) * 0.12;
+    who({ x: 84, face: 1, walk: 0, ph: 0, sit: true, hipY: 296, lean: 6 - think * 9,
+      look: (t < 5.6 ? -0.12 : 0.3 * think + 0.05) + nod,
+      hand: [164 + typing - think * 10, 284 - think * 4],
+      hand2: think > 0.02 ? [154 - think * 48, 286 - think * 98] : [154 - typing, 286] });
   };
 };
 

@@ -52,7 +52,7 @@ const ROOMS: { room: string; where: string; ids: string[] }[] = [
   { room: 'Design teams', where: 'the tall brick house', ids: ['wrl', 'warg', 'medtechresolve'] },
   { room: 'Hackathons & competitions', where: 'the attic', ids: ['bridgeway', 'physics-olympics'] },
   { room: 'Community', where: 'the bakery', ids: ['community', 'wusa'] },
-  { room: 'Late night projects', where: 'the houseboat', ids: ['forest-loss', 'physics-engine', 'signwise', 'saas'] },
+  { room: 'Late night projects', where: 'the houseboat', ids: ['forest-loss', 'physics-engine', 'signwise'] },
 ];
 
 const escHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);

@@ -353,14 +353,6 @@ export const projects: Project[] = [
     object: 'droplet',
   },
   {
-    id: 'saas',
-    title: 'SaaS from scratch',
-    status: 'in-progress',
-    summary: 'A SaaS model built from the ground up.',
-    body: ['A software-as-a-service product built from the ground up.'],
-    object: 'blocks',
-  },
-  {
     id: 'wrl',
     title: "Firmware for a VR Headset's Motion Sensor",
     status: "team",

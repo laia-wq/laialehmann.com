@@ -322,12 +322,7 @@ def design_windows(sc, street_cam, G):
     # a flower box under one of these sills goes with its props (design_props
     # clears the sill); take its trailing ivy too, or it hangs from nothing
     gone_boxes = [o for o in sc.objects if o.name.split('.')[0] in ('fbox', 'boxflower') and o.hide_render]
-    for o in list(sc.objects):
-        if o.name.split('.')[0] != 'leaf' or o.hide_render: continue
-        p_ = o.matrix_world.translation
-        for u in DP.WIN_U:
-            if abs(p_.x - u) < w / 2 + 0.12 and yf - 0.3 < p_.y < yf + 0.01 and z0 - 0.7 < p_.z < z0 + 0.12:
-                o.hide_render = True
+    # the street keeps that box's ivy trailing from the sill edge; so does the close-up
     print('DESIGN fboxes hidden', len(gone_boxes))
     def arc(name, u, zc, rad, y, depth, thick, mat, n=16):
         for k in range(n):
@@ -556,6 +551,12 @@ def zoom_generic(sc, street_cam, G, zid):
     if zid == 'swarm':
         import detail_kit as DK
         DK.dress_closeup(sc, 'swarm', (4.4, 4.95, 1.6, 3.4, 1.3, 2.6), windows_u=(2.51,))
+    if zid == 'watif':
+        import detail_kit as DK
+        DK.dress_closeup(sc, 'watif', (-0.6, 1.0, 1.9, 2.5, 1.3, 2.9), windows_u=(0.21,))
+    if zid == 'lilies':
+        import detail_kit as DK
+        DK.dress_closeup(sc, 'lilies', (2.9, 4.8, -0.7, 0.6, 1.1, 2.9), windows_u=(3.79, 4.26))
     if spec.get('frost_dim'):
         frost = frost.copy(); frost.name = 'frosted_dim'
         frost.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.16, 0.12, 0.08, 1)
