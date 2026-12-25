@@ -110,6 +110,7 @@ export function drawSignature(svg: SVGSVGElement, opts: { color: string; animate
   const strokes = Array.from(svg.querySelectorAll('mask path')) as SVGPathElement[];
   const total = cache.reduce((a, s) => a + s.length, 0);
   const dur = 1900, t0 = performance.now();
+  svg.dataset.busy = '1';   // a hover can't restart it mid-stroke
   const step = () => {
     const k = Math.min(1, (performance.now() - t0) / dur);
     const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
@@ -122,7 +123,23 @@ export function drawSignature(svg: SVGSVGElement, opts: { color: string; animate
     // the dots go on last, once the pen has finished
     svg.querySelector('.sig-dots')?.setAttribute('opacity', String(Math.min(1, Math.max(0, (k - 0.93) / 0.05))));
     if (k < 1) requestAnimationFrame(step);
-    else svg.innerHTML = `<path fill="${opts.color}" d="${ink}"/>`;
+    else { svg.innerHTML = `<path fill="${opts.color}" d="${ink}"/>`; delete svg.dataset.busy; }
   };
   requestAnimationFrame(step);
+}
+
+/** Hover: the name fades away and the pen writes it out again, stroke by
+ *  stroke, the same way it's drawn on a first visit. Ignored while it's
+ *  already being written. */
+export function rewriteSignature(svg: SVGSVGElement, opts: { color: string; width?: number }) {
+  if (svg.dataset.busy || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  svg.dataset.busy = '1';
+  svg.style.transition = 'opacity 0.28s ease';
+  svg.style.opacity = '0';
+  setTimeout(() => {
+    delete svg.dataset.built;
+    svg.style.transition = 'none';
+    svg.style.opacity = '1';
+    drawSignature(svg, { ...opts, animate: true });
+  }, 300);
 }

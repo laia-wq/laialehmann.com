@@ -4,7 +4,7 @@ import '@fontsource-variable/inter/index.css';
 import './styles.css';
 import { person, projects } from './content/projects';
 import { Panel, projectBody } from './ui/panel';
-import { drawSignature } from './ui/signature';
+import { drawSignature, rewriteSignature } from './ui/signature';
 import { RoomView } from './ui/room';
 import { WindowView, zoomAt, loadZoomIndex, quadsFor, type WindowSpec } from './ui/windowview';
 
@@ -150,6 +150,8 @@ async function bootScene() {
   const sigWidth = () => Math.min(320, Math.max(190, innerWidth * 0.2));
   drawSignature(sigCanvas, { color: '#efe3cf', animate: firstVisit && !matchMedia('(prefers-reduced-motion: reduce)').matches, width: sigWidth() });
   addEventListener('resize', () => drawSignature(sigCanvas, { color: '#efe3cf', animate: false, width: sigWidth() }));
+  // hovering the name writes it out again
+  (sigCanvas.closest('.sig') as HTMLElement | null)?.addEventListener('pointerenter', () => rewriteSignature(sigCanvas, { color: '#efe3cf', width: sigWidth() }));
   const { CanalScene } = await import('./canal/scene');
   stage.addEventListener('pointermove', (e) => { label.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 12}px)`; });
   // windows you can look into: found by where the pointer is on the street image
@@ -168,8 +170,10 @@ async function bootScene() {
     if (z === pointed) return;
     pointed = z;
     if (z) { WindowView.prefetch(z.id); label.textContent = z.label; label.classList.add('is-on'); }
+    else label.classList.remove('is-on');      // only while over a window you can open
     stage.style.cursor = z ? 'pointer' : '';
   });
+  stage.addEventListener('pointerleave', () => { pointed = null; label.classList.remove('is-on'); stage.style.cursor = ''; });
   const openZoom = (win: WindowSpec) => {
     label.classList.remove('is-on');
     app.classList.add('is-looking');
