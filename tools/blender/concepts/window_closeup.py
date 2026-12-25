@@ -254,6 +254,14 @@ def shop_window(sc, street_cam, G):
     meta['pane'] = {k: (lambda v: [round(v.x, 5), round(1 - v.y, 5)])(world_to_camera_view(sc, ccam, p)) for k, p in corners.items()}
     meta['aspect'] = round((gx1 - gx0) / (gzt - gzb), 4)
     json.dump(meta, open(os.path.join(out, 'closeup.json'), 'w'))
+    if os.environ.get('PROBE_BOX'):
+        # list what lies in a box: x0,x1,y0,y1,z0,z1
+        bxs = list(map(float, os.environ['PROBE_BOX'].split(',')))
+        for ob in sc.objects:
+            if ob.hide_render: continue
+            c = ob.matrix_world.translation
+            if bxs[0] < c.x < bxs[1] and bxs[2] < c.y < bxs[3] and bxs[4] < c.z < bxs[5]:
+                print('PBOX', ob.name, ob.type, tuple(round(v, 2) for v in c), ob.instance_type, tuple(round(v, 2) for v in ob.dimensions))
     if os.environ.get('PROBE'):
         dg = bpy.context.evaluated_depsgraph_get()
         fr = ccam.data.view_frame(scene=sc)
@@ -384,8 +392,18 @@ def design_windows(sc, street_cam, G):
             box('dw_bar', (cx, yb - 0.006, (z0 + 0.05 + zs) / 2), (bar, 0.016, zs - z0 - 0.05), paint, bevel=0.002)
             for f in (1 / 3, 2 / 3):
                 box('dw_bar', (cx, yb - 0.006, z0 + 0.05 + (zs - z0 - 0.05) * f), (gw, 0.016, bar), paint, bevel=0.002)
-            # a small brass handle on each leaf
-            sphere('dw_knob', (u + sg * 0.03, yb - 0.03, (z0 + zs) / 2), 0.008, G['brass_d'] if 'brass_d' in G else paint, 10)
+        # the casement handle: a brass espagnolette on the meeting stile, a
+        # backplate screwed to the wood and a lever turned down against it
+        brass = G['brass_d'] if 'brass_d' in G else paint
+        hz = (z0 + 0.05 + zs) / 2
+        box('dw_espag_rod', (u, yb - 0.0235, hz), (0.006, 0.003, zs - z0 - 0.16), brass, bevel=0.001)
+        box('dw_handle_plate', (u, yb - 0.025, hz), (0.016, 0.004, 0.056), brass, bevel=0.0015)
+        cyl('dw_handle_boss', (u, yb - 0.03, hz + 0.014), 0.0055, 0.008, brass, verts=14, rot=(math.pi / 2, 0, 0))
+        lv = box('dw_handle_lever', (u + 0.002, yb - 0.034, hz - 0.004), (0.007, 0.006, 0.042), brass, bevel=0.0025)
+        lv.rotation_euler = (0, 0.12, 0)
+        sphere('dw_handle_end', (u + 0.0045, yb - 0.034, hz - 0.025), 0.0045, brass, 10)
+        for dz in (-0.022, 0.022):
+            cyl('dw_handle_screw', (u, yb - 0.0272, hz + dz + (0.006 if dz > 0 else 0)), 0.0018, 0.001, brass, verts=8, rot=(math.pi / 2, 0, 0))
         # fanlight: three spokes from the middle of the transom
         for a in (math.pi / 4, math.pi / 2, 3 * math.pi / 4):
             p0 = Vector((u, yb - 0.006, zs)); p1 = p0 + Vector((math.cos(a), 0, math.sin(a))) * (r - st)
@@ -434,6 +452,14 @@ def design_windows(sc, street_cam, G):
     meta['panes'] = [{'tl': uvv(ccam, p['tl']), 'tr': uvv(ccam, p['tr']), 'bl': uvv(ccam, p['bl']), 'aspect': round(p['aspect'], 4),
                       'team': DP.TEAMS[k]} for k, p in enumerate(panes)]
     json.dump(meta, open(os.path.join(out, 'closeup.json'), 'w'))
+    if os.environ.get('PROBE_BOX'):
+        # list what lies in a box: x0,x1,y0,y1,z0,z1
+        bxs = list(map(float, os.environ['PROBE_BOX'].split(',')))
+        for ob in sc.objects:
+            if ob.hide_render: continue
+            c = ob.matrix_world.translation
+            if bxs[0] < c.x < bxs[1] and bxs[2] < c.y < bxs[3] and bxs[4] < c.z < bxs[5]:
+                print('PBOX', ob.name, ob.type, tuple(round(v, 2) for v in c), ob.instance_type, tuple(round(v, 2) for v in ob.dimensions))
     if os.environ.get('PROBE'):
         dg = bpy.context.evaluated_depsgraph_get(); fr = ccam.data.view_frame(scene=sc); mw = ccam.matrix_world
         for uv in os.environ['PROBE'].split(';'):
@@ -551,12 +577,15 @@ def zoom_generic(sc, street_cam, G, zid):
     if zid == 'swarm':
         import detail_kit as DK
         DK.dress_closeup(sc, 'swarm', (4.4, 4.95, 1.6, 3.4, 1.3, 2.6), windows_u=(2.51,))
+    if zid == 'robot':
+        import detail_kit as DK
+        DK.dress_closeup(sc, 'design', (-4.1, -2.8, 0.9, 1.6, 2.55, 3.75), windows_u=(-3.45,), robot=True)
     if zid == 'watif':
         import detail_kit as DK
         DK.dress_closeup(sc, 'watif', (-0.6, 1.0, 1.9, 2.5, 1.3, 2.9), windows_u=(0.21,))
     if zid == 'lilies':
         import detail_kit as DK
-        DK.dress_closeup(sc, 'lilies', (2.9, 4.8, -0.7, 0.6, 1.1, 2.9), windows_u=(3.79, 4.26))
+        DK.dress_closeup(sc, 'lilies', (2.9, 4.8, -0.7, 0.6, 0.55, 2.9), windows_u=(3.79, 4.26, 3.3, 4.2))
     if spec.get('frost_dim'):
         frost = frost.copy(); frost.name = 'frosted_dim'
         frost.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.16, 0.12, 0.08, 1)
@@ -650,6 +679,14 @@ def zoom_generic(sc, street_cam, G, zid):
     meta['panes'] = [{'tl': uvv(ccam, p['tl']), 'tr': uvv(ccam, p['tr']), 'bl': uvv(ccam, p['bl']), 'aspect': round(p['aspect'], 4), 'team': p['team']} for p in panes]
     if zid in ZP.PROP_AT: meta['prop'] = uvv(ccam, ZP.PROP_AT[zid])
     json.dump(meta, open(os.path.join(out, 'closeup.json'), 'w'))
+    if os.environ.get('PROBE_BOX'):
+        # list what lies in a box: x0,x1,y0,y1,z0,z1
+        bxs = list(map(float, os.environ['PROBE_BOX'].split(',')))
+        for ob in sc.objects:
+            if ob.hide_render: continue
+            c = ob.matrix_world.translation
+            if bxs[0] < c.x < bxs[1] and bxs[2] < c.y < bxs[3] and bxs[4] < c.z < bxs[5]:
+                print('PBOX', ob.name, ob.type, tuple(round(v, 2) for v in c), ob.instance_type, tuple(round(v, 2) for v in ob.dimensions))
     if os.environ.get('PROBE'):
         dg = bpy.context.evaluated_depsgraph_get(); fr_ = ccam.data.view_frame(scene=sc); mw = ccam.matrix_world
         for uv in os.environ['PROBE'].split(';'):

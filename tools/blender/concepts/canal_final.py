@@ -136,11 +136,10 @@ def _life(W, u, z, w, h, frame):
         if what == 'cat':
             c = W.P(uu, 0.09, z + 0.05)
             fur = solid('cat_fur', RG.choice([(0.3, 0.2, 0.13), (0.5, 0.33, 0.18), (0.42, 0.42, 0.4)]), 0.8)
-            sphere('cat_body', c, 0.06, fur, 12, (1.3, 0.8, 0.9) if W.axis == 'y' else (0.8, 1.3, 0.9))
-            hdp = c + W.t * 0.08 + Vector((0, 0, 0.06)); sphere('cat_head', hdp, 0.038, fur, 10)
-            for sg in (-1, 1):
-                cyl('cat_ear', hdp + W.t * sg * 0.02 + Vector((0, 0, 0.035)), 0.014, 0.03, fur, verts=4, r2=0.0)
-            limb(c - W.t * 0.07, c - W.t * 0.12 + Vector((0, 0, -0.1)), 0.008, fur)
+            # a cat sitting side-on to the glass, so its shape reads through it
+            import cat_kit
+            dn = (W.P(uu, 1.0, z) - W.P(uu, 0.0, z)).normalized()        # into the room
+            cat_kit.sitting_cat(W.P(uu, 0.09, z + 0.02), W.t, dn, fur, 1.3, 'cat_body')
         elif what == 'plants':
             for q in range(RG.randint(1, 3)):
                 p = W.P(uu - 0.08 + q * 0.08, inside, z + 0.02)

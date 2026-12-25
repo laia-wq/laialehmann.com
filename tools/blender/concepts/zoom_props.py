@@ -24,7 +24,7 @@ ZOOMS = {
     'firsts':    {'glass': [(0.14, -1.45, 0.45), (0.55, -1.3, 0.45), (0.96, -1.15, 0.45)], 'frame': False, 'frost_out': 0.002, 'W0': 2.2, 'W1': 1.25, 'elev': 0.2,
                   'teams': ['forest-loss', 'physics-engine', 'signwise']},
     'robot':     {'glass': [(-3.45, 1.33, 3.16)], 'sill_out': 0.055, 'prop_scale': 1.3, 'arch': True, 'clip_keep': 0.172, 'clear_front': 0.15, 'W0': 1.55, 'W1': 1.2, 'elev': 0.1, 'lens': 20, 'arc': 0.6, 'teams': ['brita-robot']},   # the bakery stands close in front: a wide lens from the gap
-    'watif':     {'glass': [(0.21, 2.33, 2.08)], 'prop_scale': 1.25, 'W0': 1.55, 'W1': 1.25, 'elev': 0.12, 'teams': ['watif']},
+    'watif':     {'glass': [(0.21, 2.33, 2.08)], 'prop_scale': 1.35, 'W0': 1.55, 'W1': 1.25, 'elev': 0.12, 'teams': ['watif']},
     'saas':      {'glass': [(0.21, 2.33, 3.28)], 'W0': 1.55, 'W1': 1.25, 'elev': 0.12, 'teams': ['saas']},
     # the red bay's front and side glass (rain) and the casement to its right (fire)
     'lilies':    {'glass': [(3.49, -0.14, 1.97), (3.79, 0.01, 1.97), (4.26, 0.28, 1.95)], 'frame': False, 'frost_out': 0.002, 'keep_mull': [False, False, True],
@@ -176,62 +176,62 @@ def _uv_box(name, loc, size, mat, M):
 
 
 def watif_set(p, yaw):
-    """WatIf on the sill: a laptop open on the term planner (courses by
-    term, a "what if" branch, an API call underneath), the university's
-    course calendar open beside it with lines highlighted, the deadline
-    flip calendar, a pencil and a mug."""
+    """WatIf on the sill: one laptop, open on the degree planner (four years
+    side by side, terms of courses, a "what if" switch, progress towards
+    graduation). Aluminium unibody with softened edges, a recessed keyboard
+    with a full set of keys, a glass trackpad, a barrel hinge, a thin lid
+    with a black bezel, a camera and rubber feet."""
     import os
     R = Matrix.Rotation(yaw, 3, 'Z'); P = lambda x, y, z: p + R @ Vector((x, y, z))
-    alu = solid('zp_lap_alu', (0.55, 0.56, 0.58), 0.28, metal=1.0)
-    keys = solid('zp_lap_keys', (0.03, 0.03, 0.035), 0.6)
-    # laptop, turned a little towards the room
-    Q = R @ Matrix.Rotation(-0.2, 3, 'Z'); o = P(0.01, 0.035, 0.0)
+    alu = varied('zp_lap_alu', (0.62, 0.63, 0.65), 0.02, 0.3); alu.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = 1.0
+    dark = solid('zp_lap_well', (0.025, 0.025, 0.03), 0.55)
+    cap = solid('zp_keycap', (0.06, 0.06, 0.07), 0.5)
+    glass = solid('zp_pad', (0.58, 0.59, 0.61), 0.18, metal=0.7)
+    rubber = solid('zp_lap_feet', (0.02, 0.02, 0.02), 0.8)
+    Q = R @ Matrix.Rotation(-0.12, 3, 'Z'); o = P(0.0, -0.022, 0.0)
     Pq = lambda x, y, z: o + Q @ Vector((x, y, z))
-    lw, ld = 0.12, 0.08
-    b_ = box('zp_lap_base', Pq(0, 0, 0.003), (lw, ld, 0.006), alu, bevel=0.002); b_.rotation_euler = Q.to_euler()
-    b_ = box('zp_lap_kb', Pq(0, 0.008, 0.0061), (lw * 0.86, ld * 0.42, 0.0006), keys, bevel=0); b_.rotation_euler = Q.to_euler()
-    for r in range(5):        # rows of keys
-        for k in range(13):
-            b_ = box('zp_lap_key', Pq(-lw * 0.4 + k * lw * 0.8 / 12, -0.004 + r * 0.0058, 0.0066), (0.0062, 0.0048, 0.0008), solid('zp_keycap', (0.07, 0.07, 0.08), 0.55), bevel=0.0004)
-            b_.rotation_euler = Q.to_euler()
-    b_ = box('zp_lap_pad', Pq(0, -0.026, 0.00615), (0.04, 0.022, 0.0004), solid('zp_pad', (0.5, 0.51, 0.53), 0.3, metal=0.8), bevel=0.0005); b_.rotation_euler = Q.to_euler()
-    open_ = math.radians(100)
+    E = Q.to_euler()
+    def bx(name, at, size, mat, bev):
+        b_ = box(name, Pq(*at), size, mat, bevel=bev); b_.rotation_euler = E; return b_
+    lw, ld, th = 0.13, 0.088, 0.0075
+    for fx in (-0.055, 0.055):
+        for fy in (-0.035, 0.035):
+            c_ = cyl('zp_lap_foot', Pq(fx, fy, 0.0006), 0.0035, 0.0012, rubber, verts=12)
+    bx('zp_lap_base', (0, 0, 0.0012 + th / 2), (lw, ld, th), alu, 0.0028)
+    top = 0.0012 + th
+    # recessed keyboard well, then keys: a short function row, four full rows, the space bar row
+    bx('zp_lap_kb', (0, 0.012, top - 0.0003), (lw * 0.88, ld * 0.44, 0.0008), dark, 0)
+    kw, kg = 0.0072, 0.0012
+    rows = [(0.0315, 14, 0.0032), (0.0255, 14, 0.0062), (0.0185, 14, 0.0062), (0.0115, 13, 0.0062), (0.0045, 12, 0.0062)]
+    for (ry, n_, kh) in rows:
+        span = n_ * (kw + kg) - kg
+        for k in range(n_):
+            x = -span / 2 + kw / 2 + k * (kw + kg)
+            bx('zp_lap_key', (x, ry, top + 0.0002), (kw, kh, 0.0009), cap, 0.0006)
+    # bottom row: modifier keys either side of a long space bar, arrows at the right
+    for x, w_ in ((-0.051, 0.008), (-0.042, 0.008), (-0.033, 0.008), (0.0, 0.05), (0.031, 0.008)):
+        bx('zp_lap_key', (x, -0.0025, top + 0.0002), (w_, 0.0062, 0.0009), cap, 0.0006)
+    for dx, dy in ((0.041, -0.0042), (0.049, -0.0042), (0.057, -0.0042), (0.049, -0.0008)):
+        bx('zp_lap_key', (dx, dy, top + 0.0002), (0.0068, 0.003, 0.0009), cap, 0.0005)
+    # trackpad, and the notch for lifting the lid
+    bx('zp_lap_pad', (0, -0.0265, top - 0.00005), (0.058, 0.03, 0.0004), glass, 0.0012)
+    bx('zp_lap_notch', (0, -ld / 2 + 0.0006, top - 0.0009), (0.022, 0.0016, 0.0016), dark, 0.0005)
+    # the hinge barrel along the back edge
+    hg = cyl('zp_lap_hinge', Pq(0, ld / 2 - 0.002, top + 0.0015), 0.0035, lw * 0.8, dark, verts=16)
+    hg.rotation_euler = (Q @ Matrix.Rotation(math.pi / 2, 3, 'Y')).to_euler()
+    # the lid, opened to about 105 degrees, leaning back
+    open_ = math.radians(105)
     H = Q @ Matrix.Rotation(open_ - math.pi / 2, 3, 'X') @ Matrix.Rotation(math.pi / 2, 3, 'X')
-    hinge = Pq(0, ld / 2, 0.006)
-    lid_c = hinge + H @ Vector((0, 0.039, 0.0))
-    b_ = box('zp_lap_lid', lid_c - (H @ Vector((0, 0, 0.0025))), (lw, 0.078, 0.004), alu, bevel=0.002); b_.rotation_euler = H.to_euler()
-    b_ = box('zp_lap_bezel', lid_c + (H @ Vector((0, 0, -0.0002))), (lw * 0.97, 0.075, 0.0006), keys, bevel=0); b_.rotation_euler = H.to_euler()
+    hinge = Pq(0, ld / 2 - 0.002, top + 0.0015)
+    lid_c = hinge + H @ Vector((0, 0.043, 0.0))
+    b_ = box('zp_lap_lid', lid_c - (H @ Vector((0, 0, 0.0028))), (lw, 0.086, 0.0042), alu, bevel=0.0022); b_.rotation_euler = H.to_euler()
+    b_ = box('zp_lap_bezel', lid_c + (H @ Vector((0, 0, -0.0004))), (lw * 0.985, 0.0845, 0.0008), dark, bevel=0.0012); b_.rotation_euler = H.to_euler()
+    sphere('zp_lap_cam', lid_c + H @ Vector((0, 0.0395, 0.0002)), 0.0011, solid('zp_lap_lens', (0.01, 0.012, 0.02), 0.1), 10)
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'textures', 'watif_screen.png')
-    _uv_box('zp_lap_screen', lid_c + (H @ Vector((0, 0.001, 0.0002))), (lw * 0.9, 0.066, 0.0004), _screen_mat('zp_watif_screen', path), H @ Matrix.Rotation(math.pi, 3, 'X') @ Matrix.Rotation(math.pi, 3, 'Z'))
-    # the course calendar, open flat in front-left, two pages of lines, some highlighted
-    paper = varied('zp_paper2', (0.9, 0.88, 0.82), 0.03, 0.85)
-    ink = solid('zp_ink2', (0.22, 0.22, 0.25), 0.6)
-    hl = solid('zp_hl', (0.98, 0.9, 0.2), 0.6)
-    Qb = R @ Matrix.Rotation(0.18, 3, 'Z'); ob = P(-0.12, -0.0, 0.0)
-    Pb = lambda x, y, z: ob + Qb @ Vector((x, y, z))
-    for sg in (-1, 1):
-        b_ = box('zp_book_page', Pb(sg * 0.026, 0, 0.003 + 0.0015 * (1 - abs(sg))), (0.05, 0.068, 0.005), paper, bevel=0.0015)
-        b_.rotation_euler = (Qb @ Matrix.Rotation(-sg * 0.05, 3, 'Y')).to_euler()
-        for r in range(11):
-            ln = 0.03 + 0.012 * ((r * 7 + sg) % 3) / 2
-            y = 0.027 - r * 0.0053
-            b_ = box('zp_book_line', Pb(sg * 0.026 - 0.018 + ln / 2, y, 0.0058 + sg * 0.0), (ln, 0.0011, 0.0003), ink, bevel=0)
-            b_.rotation_euler = (Qb @ Matrix.Rotation(-sg * 0.05, 3, 'Y')).to_euler()
-            if (sg, r) in ((-1, 3), (1, 6), (1, 7), (-1, 9)):
-                b_ = box('zp_book_hl', Pb(sg * 0.026 - 0.018 + ln / 2, y, 0.0059), (ln + 0.003, 0.0038, 0.0002), hl, bevel=0)
-                b_.rotation_euler = (Qb @ Matrix.Rotation(-sg * 0.05, 3, 'Y')).to_euler()
-    b_ = box('zp_book_cover', Pb(0, 0, 0.0009), (0.106, 0.072, 0.0018), solid('zp_bookc', (0.12, 0.08, 0.32), 0.6), bevel=0.0008); b_.rotation_euler = Qb.to_euler()
-    limb(Pb(0.05, -0.03, 0.007), Pb(0.075, -0.05, 0.004), 0.0028, solid('zp_hlpen', (0.98, 0.85, 0.1), 0.45))
-    # the deadline calendar, at the far left
-    flip_calendar(P(-0.2, 0.03, 0.0), yaw + 0.25)
-    # a mug at the right
-    mug = varied('zp_mug', (0.78, 0.74, 0.66), 0.03, 0.3)
-    cyl('zp_mug', P(0.115, 0.03, 0.03), 0.021, 0.06, mug, verts=32, bevel=0.0015)
-    cyl('zp_coffee', P(0.115, 0.03, 0.0575), 0.0185, 0.002, solid('zp_coffee', (0.12, 0.06, 0.03), 0.15), verts=32)
-    h = cyl('zp_handle', P(0.115 + 0.025, 0.03, 0.032), 0.012, 0.006, mug, verts=20, bevel=0.002)
-    h.rotation_euler = (R @ Matrix.Rotation(math.pi / 2, 3, 'X')).to_euler()
-    b_ = box('zp_mug_logo', P(0.115, 0.03 - 0.0212, 0.032), (0.016, 0.0006, 0.016), solid('zp_logo', (0.95, 0.72, 0.15), 0.4), bevel=0); b_.rotation_euler = (0, 0, yaw)
+    _uv_box('zp_lap_screen', lid_c + (H @ Vector((0, -0.001, 0.0002))), (lw * 0.93, lw * 0.93 * 0.625, 0.0004), _screen_mat('zp_watif_screen', path, 1.6),
+            H @ Matrix.Rotation(math.pi, 3, 'X') @ Matrix.Rotation(math.pi, 3, 'Z'))
     return o
+
 
 def mug_and_notes(p, yaw):
     R = Matrix.Rotation(yaw, 3, 'Z'); P = lambda x, y, z: p + R @ Vector((x, y, z))
