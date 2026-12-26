@@ -3040,32 +3040,9 @@ for style, (x, y, z, h), wall in zip(('corbel', 'hood', 'flue', 'cowl', 'rendere
         sphere('smoke', (sp.x + k * 0.1, sp.y + k * 0.04, sp.z + 0.27 + k * 0.22), 0.09 + k * 0.045, sm, 12)
 # B roof clutter
 box('B_roofwall', (0.6, 3.15, topB + 0.2), (3.1, 1.8, 0.3), plaster_g, bevel=0.01)
-_b = set(bpy.data.objects.keys()); water_tank(1.6, 2.9, topB + 0.35); GROUPS_EXTRA['tank'] = set(bpy.data.objects.keys()) - _b
-for k in range(3):
-    pot((-0.6 + k * 0.35, 2.45, topB + 0.35), 0.1, 0.18, None)
-    sphere('roof_plant', (-0.6 + k * 0.35, 2.45, topB + 0.6), 0.1, solid('rleaf', (0.16, 0.3, 0.1), 0.7), 10)
-for x in (-0.85, 0.55):
-    box('roof_post', (x, 2.42, topB + 0.75), (0.05, 0.05, 0.8), timber, bevel=0.004)
-hanging_lanterns((-0.85, 2.42, topB + 1.13), (0.55, 2.42, topB + 1.13), 3, 0.1)
-# a small roof garden: planter boxes of flowers, a bench, a watering can
-rg_z = topB + 0.35
-for (cx, cy, w_, d_) in ((0.45, 3.72, 0.9, 0.3), (-0.62, 3.0, 0.3, 0.6)):
-    box('roof_planter', (cx, cy, rg_z + 0.1), (w_, d_, 0.2), timber_h, bevel=0.01)
-    box('roof_soil', (cx, cy, rg_z + 0.2), (w_ - 0.05, d_ - 0.05, 0.01), solid('soil', (0.13, 0.09, 0.06), 0.95), bevel=0)
-    for _ in range(int(w_ * d_ * 120)):
-        px, py = cx + RG.uniform(-w_ / 2 + 0.04, w_ / 2 - 0.04), cy + RG.uniform(-d_ / 2 + 0.04, d_ / 2 - 0.04)
-        h_ = RG.uniform(0.08, 0.22)
-        limb(Vector((px, py, rg_z + 0.2)), Vector((px, py, rg_z + 0.2 + h_)), 0.004, solid('stem', (0.15, 0.25, 0.1), 0.6))
-        fc = RG.choice(FLOWERS)
-        sphere('roof_bloom', (px, py, rg_z + 0.2 + h_), RG.uniform(0.018, 0.03), solid('fl%.2f%.2f' % fc[:2], fc, 0.6), 8)
-    for _ in range(int(w_ * d_ * 40)):
-        sphere('roof_leaf', (cx + RG.uniform(-w_ / 2 + 0.05, w_ / 2 - 0.05), cy + RG.uniform(-d_ / 2 + 0.05, d_ / 2 - 0.05), rg_z + 0.24), 0.035,
-               solid('rleaf', (0.16, 0.3, 0.1), 0.7), 8, (1, 1, 0.7))
-box('roof_bench', (0.35, 3.2, rg_z + 0.15), (0.6, 0.2, 0.04), timber_h, bevel=0.006)
-for dx in (0.1, 0.6):
-    box('roof_bench_leg', (dx, 3.2, rg_z + 0.07), (0.04, 0.18, 0.14), timber, bevel=0)
-cyl('watering_can', (0.95, 3.05, rg_z + 0.06), 0.05, 0.12, solid('can', (0.35, 0.45, 0.4), 0.4, metal=0.6), verts=14)
-limb(Vector((1.0, 3.05, rg_z + 0.06)), Vector((1.11, 3.05, rg_z + 0.14)), 0.008, solid('can', (0.35, 0.45, 0.4), 0.4, metal=0.6))
+# the roof is one person's allotment: a glasshouse of old sashes, crate beds, a tea corner (roof_garden.py)
+import roof_garden as RGD
+_b = set(bpy.data.objects.keys()); RGD.build(globals(), topB + 0.35, pigeon); GROUPS_EXTRA['roofgarden'] = set(bpy.data.objects.keys()) - _b
 # shopfronts: B (neon), D (bakery glow with awning), C hanging sign
 cut(B, box('shopc', (-0.56, 2.25, 0.85), (0.75, 0.6, 1.0), None, bevel=0))
 box('shop_glass', (-0.56, 2.33, 0.85), (0.75, 0.01, 1.0), glow, bevel=0)
@@ -3419,7 +3396,7 @@ graffiti(AF, -4.25, 0.55, 'noor', (0.75, 0.75, 0.72), 0.16, 0.05)
 graffiti(DS, -2.4, 0.5, 'hush', (0.55, 0.2, 0.22), 0.17, -0.04)
 graffiti(CS, 3.3, 0.52, 'K!', (0.3, 0.42, 0.55), 0.2, 0.0)
 graffiti(BF, 0.95, 0.5, 'mira', (0.62, 0.52, 0.28), 0.14, 0.06)
-for (x, y, z, a) in ((0.3, 2.3, topB + 0.36, 1.0), (0.9, 2.3, topB + 0.36, 3.0), (3.6, 0.15, topC + 0.12, 1.5)):
+for (x, y, z, a) in ((3.6, 0.15, topC + 0.12, 1.5),):   # the roof garden places its own pigeons
     pigeon(x, y, z, a)
 _b = set(bpy.data.objects.keys()); trash(-4.4, -3.13, 0.28); GROUPS_BIN = set(bpy.data.objects.keys()) - _b   # bin at x -3.95: clear of the chair, the lavender and the lamp
 # an old kitchen chair someone carried out to sit by the water, a cat asleep on it
