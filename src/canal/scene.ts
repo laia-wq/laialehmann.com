@@ -52,7 +52,7 @@ uniform vec3 uOwlAB;          // frame A, frame B, blend A→B (frame 0 = eyes s
 uniform float uOwlN;          // frames in the owl strip
 uniform vec2 uImgPx;
 uniform vec4 uView;          // screen uv -> image uv (the window zoom), identity otherwise
-uniform float uTime, uHover, uMotion, uAspect, uOn, uIntroT, uLevel;
+uniform float uTime, uHover, uMotion, uAspect, uOn, uIntroT, uLevel, uCall;
 uniform vec4 uSmoke[${MAX_SMOKE}];
 uniform vec4 uSmokeK[${MAX_SMOKE}];
 uniform int uSmokeCount;
@@ -136,6 +136,19 @@ void main() {
     // a clear warm yellow, breathing very slowly so the eye finds it
     float breathe = 0.85 + 0.15 * sin(uTime * 1.3);
     c.rgb = mix(c.rgb, vec3(1.0, 0.86, 0.38) * (0.55 + 0.75 * lum), wz * 0.8 * breathe);
+    // the beckon: a few bright pulses so a first-time visitor sees which windows open
+    c.rgb = mix(c.rgb, vec3(1.0, 0.88, 0.5) * 1.35, zm * k * uCall * 0.75);
+  }
+  // ...and a warm halo spills around them while it pulses (only sampled then)
+  if (uCall > 0.002) {
+    float g = 0.0;
+    for (int i = 0; i < 12; i++) {
+      float an = float(i) * 0.5236;
+      vec2 d = vec2(cos(an), sin(an)) * uImgPx;
+      g += texture2D(uLightW, uv + d * 10.0).b + texture2D(uLightW, uv + d * 22.0).b * 0.6;
+    }
+    g = clamp(g / 12.0, 0.0, 1.0) * (1.0 - zm);
+    c.rgb += vec3(1.0, 0.74, 0.3) * g * k * uCall * 0.6;
   }
 
   // Chimney smoke. Each plume is noise carried up the column, so it billows
@@ -293,7 +306,7 @@ export class CanalScene {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return false;
     gl.useProgram(p);
     this.prog = p;
-    for (const n of ['uTime', 'uHover', 'uMotion', 'uOn', 'uIntroT', 'uLevel', 'uOwlAB', 'uView']) this.u[n] = gl.getUniformLocation(p, n);
+    for (const n of ['uTime', 'uHover', 'uMotion', 'uOn', 'uIntroT', 'uLevel', 'uOwlAB', 'uView', 'uCall']) this.u[n] = gl.getUniformLocation(p, n);
     gl.uniform4f(this.u.uView, 1, 1, 0, 0);
     const buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -523,6 +536,9 @@ export class CanalScene {
     gl.uniform1f(this.u.uMotion, this.motion);
     gl.uniform1f(this.u.uOn, this.lightsOff ? fade : 1);
     gl.uniform1f(this.u.uIntroT, intro ? s - this.dark : 100);
+    // three soft pulses, 1.1 s apart, from the moment beckon() was called
+    const ct = (now - this.callAt) / 1100;
+    gl.uniform1f(this.u.uCall, this.callHold >= 0 ? this.callHold : ct >= 0 && ct < 3 ? Math.sin(Math.PI * (ct % 1)) ** 2 : 0);
     // the owl only stirs once the street is lit and settled
     const awake = this.motion === 1 && !intro && !this.lightsOff;
     const ow = this.owl ? this.owl.at(now / 1000, awake) : [0, 0, 0];
@@ -531,6 +547,14 @@ export class CanalScene {
     gl.uniform1f(this.u.uHover, idx ? (idx * 40) / 255 : 0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
+
+  private callAt = -1e9;
+  /** test hook: hold the pulse at a fixed strength (-1 = off) */
+  callHold = -1;
+  /** Pulse the project windows a few times (skipped under reduced motion). */
+  beckon() { if (this.motion) this.callAt = performance.now(); }
+  /** seconds until the lights intro is over (0 once it has) */
+  get introLeft() { return this.intro ? Math.max(0, 4.2 - (performance.now() - this.start) / 1000) : 0; }
 
   /** set while a close-up covers the street, so it stops drawing underneath */
   paused = false;

@@ -1,3 +1,4 @@
+import { mountGallery } from './ui/gallery';
 import '@fontsource-variable/fraunces/index.css';
 import '@fontsource/space-grotesk/latin-400.css';
 import '@fontsource/space-grotesk/latin-500.css';
@@ -110,8 +111,10 @@ async function bootScene() {
     <main id="content" tabindex="-1">
       <h1 class="visually-hidden">${escHtml(person.name)}, ${escHtml(person.role)}</h1>
       <div class="canal-stage" id="stage"></div>
+      <div class="street-dim" aria-hidden="true"></div>
       <div class="invite">
-        <p class="invite-line">${escHtml(person.invite)}</p>
+        <p class="invite-line"><span class="call-dot" aria-hidden="true"></span>${escHtml(person.invite)}</p>
+        <button type="button" class="scroll-cue">or scroll down for the full list <span aria-hidden="true">↓</span></button>
       </div>
       <nav class="dock" aria-label="Sections">
         <button type="button" data-open="projects">${ICONS.projects}<span>projects</span></button>
@@ -121,6 +124,14 @@ async function bootScene() {
       <p class="updated">last updated ${updatedLabel()}</p>
       <p class="canal-label" aria-hidden="true"></p>
       <p class="live visually-hidden" aria-live="polite"></p>
+      <div class="home-flow">
+        <div class="hero-space" aria-hidden="true"></div>
+        <div class="home-sections">
+          <section class="home-sec" id="sec-projects" aria-label="Projects"></section>
+          <section class="home-sec" id="sec-profile" aria-label="Profile"></section>
+          <footer class="home-foot"><button type="button" class="to-top">back to the street <span aria-hidden="true">↑</span></button></footer>
+        </div>
+      </div>
     </main>`;
   const stage = document.getElementById('stage')!;
   const label = app.querySelector('.canal-label') as HTMLElement;
@@ -128,10 +139,47 @@ async function bootScene() {
   const panel = new Panel(app.querySelector('main')!);
   panel.onClose = () => panel.close();
 
+  const startHash = location.hash.slice(1);
   const pages = new Pages(app.querySelector('main')!, ROOMS, links);
-  app.querySelectorAll<HTMLButtonElement>('[data-open]').forEach((b) => b.addEventListener('click', () => {
-    location.hash = b.dataset.open === 'about' ? '#profile' : '#projects';
-  }));
+  // the project list and the profile sit below the street: scroll down, or use the dock
+  const secP = app.querySelector('#sec-projects') as HTMLElement, secA = app.querySelector('#sec-profile') as HTMLElement;
+  secP.innerHTML = pages.listHTML();
+  secA.innerHTML = pages.profileHTML();
+  const gallery = mountGallery(secP.querySelector('.gallery') as HTMLElement);
+  const behavior: ScrollBehavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  const goTo = (where: 'projects' | 'profile' | 'top', back = false) => {
+    if (where === 'top') return scrollTo({ top: 0, behavior });
+    // back from a write-up: stay where the card was
+    if (back && where === 'projects') { const r = secP.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0) return; }
+    (where === 'projects' ? secP : secA).scrollIntoView({ behavior, block: 'start' });
+  };
+  pages.onSection = goTo;
+  if (startHash === 'projects' || startHash === 'profile') requestAnimationFrame(() => goTo(startHash));
+  app.querySelectorAll<HTMLButtonElement>('[data-open]').forEach((b) => b.addEventListener('click', () => goTo(b.dataset.open === 'about' ? 'profile' : 'projects')));
+  app.querySelector('.scroll-cue')!.addEventListener('click', () => goTo('projects'));
+  app.querySelector('.to-top')!.addEventListener('click', () => goTo('top'));
+  // the hint above the dock goes once someone has looked in at a window
+  const invite = app.querySelector('.invite') as HTMLElement;
+  const known = () => { try { return localStorage.getItem('looked-in') === '1'; } catch { return false; } };
+  if (known()) invite.classList.add('is-known');
+  let beckoning = !known();
+  let resync = () => {};     // set once the street exists
+  // scrolling down: the street's labels fade, and the street stops drawing once it's covered
+  let streetHidden = false;
+  const onScroll = () => {
+    const y = scrollY, vh = innerHeight;
+    const sc = Math.min(1, y / (vh * 0.4));
+    app.style.setProperty('--sc', sc.toFixed(3));
+    // the street darkens as the gallery comes up, and stays faintly behind it
+    app.style.setProperty('--dim', (Math.min(1, y / (vh * 0.85)) * 0.86).toFixed(3));
+    gallery.drift();
+    app.classList.toggle('is-scrolled', sc > 0.6);
+    const hid = y > vh * 0.97;
+    if (hid !== streetHidden) { streetHidden = hid; resync(); }
+  };
+  addEventListener('scroll', onScroll, { passive: true });
+  addEventListener('resize', onScroll);
+  onScroll();
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && panel.isOpen) panel.close(); });
 
   const sigCanvas = app.querySelector('.sig-canvas') as SVGSVGElement;
@@ -158,14 +206,18 @@ async function bootScene() {
     const z = uv ? zoomAt(uv[0], uv[1]) : null;
     if (z === pointed) return;
     pointed = z;
-    if (z) { WindowView.prefetch(z.id); label.textContent = z.label; label.classList.add('is-on'); }
+    if (z) { beckoning = false; WindowView.prefetch(z.id); label.textContent = z.label; label.classList.add('is-on'); }
     else label.classList.remove('is-on');      // only while over a window you can open
     stage.style.cursor = z ? 'pointer' : '';
   });
   stage.addEventListener('pointerleave', () => { pointed = null; label.classList.remove('is-on'); stage.style.cursor = ''; });
   const openZoom = (win: WindowSpec) => {
     label.classList.remove('is-on');
+    try { localStorage.setItem('looked-in', '1'); } catch { /* private mode */ }
+    invite.classList.add('is-known');
+    beckoning = false;
     app.classList.add('is-looking');
+    syncPaused();
     const canvas = stage.querySelector('.canal-canvas') as HTMLElement;
     windowView.open(win, canvas.getBoundingClientRect()).catch(() => { app.classList.remove('is-looking'); windowView.close(); location.hash = '#projects'; });
     live.textContent = win.panes.length > 1 ? `${win.label}. Pick a window.` : `Looking in at ${win.label}.`;
@@ -182,7 +234,7 @@ async function bootScene() {
   });
   const roomView = new RoomView(app);
   const windowView = new WindowView(app, stage);
-  windowView.onClose = () => app.classList.remove('is-looking');
+  windowView.onClose = () => { app.classList.remove('is-looking'); syncPaused(); };
   // the close-up covers the street once it has arrived: stop drawing the street
   // underneath, which keeps scrolling the write-up smooth
   new MutationObserver(() => syncPaused())
@@ -191,7 +243,12 @@ async function bootScene() {
   // a full page covers the street: hide its chrome and stop drawing it
   // the page's own open/closed signal (isOpen stays true while it fades out, which left the street paused)
   let paging = pages.isOpen;
-  const syncPaused = () => { scene.paused = paging || windowView.el.classList.contains('is-there'); };
+  const syncPaused = () => {
+    scene.paused = paging || streetHidden || windowView.el.classList.contains('is-there');
+    // the page under a write-up or a close-up keeps its place and doesn't scroll
+    document.documentElement.classList.toggle('is-locked', paging || app.classList.contains('is-looking'));
+  };
+  resync = syncPaused;
   pages.onChange = (open) => { paging = open; app.classList.toggle('is-paging', open); syncPaused(); };
   pages.onLook = (w) => setTimeout(() => openZoom(w), 330);
   if (pages.isOpen) { app.classList.add('is-paging'); syncPaused(); }
@@ -207,6 +264,14 @@ async function bootScene() {
     live.textContent = on ? 'Lights on.' : 'Lights off.';
   });
   await scene.ready;
+  // the yellow windows pulse a few times once the lights are on, and again every
+  // few seconds, until the visitor points at one (or has looked in before)
+  const beckon = (n: number) => {
+    if (!beckoning || n > 4) return;
+    if (!scene.paused && !document.hidden && scrollY < innerHeight * 0.5) scene.beckon();
+    setTimeout(() => beckon(n + 1), 9000);
+  };
+  setTimeout(() => beckon(0), (scene.introLeft + 0.8) * 1000);
   // the boat's glass isn't in the rendered glass mask, so its window shapes are always added
   scene.setHighlights((await zoomQuads).flat(), quadsFor('firsts'));
   if (new URLSearchParams(location.search).has('debug')) (window as unknown as { __scene: unknown }).__scene = scene;

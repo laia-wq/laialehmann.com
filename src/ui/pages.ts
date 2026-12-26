@@ -20,6 +20,9 @@ export class Pages {
   /** asked to look in at a project's window on the street */
   onLook: (w: WindowSpec) => void = () => {};
   onChange: (open: boolean) => void = () => {};
+  /** asked to show a part of the home page: 'projects', 'profile' or 'top'.
+   *  `back` is true when leaving an open write-up (the place on the page is kept then). */
+  onSection: (where: 'projects' | 'profile' | 'top', back: boolean) => void = () => {};
 
   constructor(host: HTMLElement, private groups: Group[], private links: string) {
     this.el = document.createElement('section');
@@ -39,6 +42,7 @@ export class Pages {
     this.body = this.el.querySelector('.page-body')!;
     host.appendChild(this.el);
     this.el.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('.page-home')) { e.preventDefault(); this.hide(); history.replaceState(null, '', location.pathname + location.search); this.onSection('top', false); return; }
       const look = (e.target as HTMLElement).closest('[data-look]') as HTMLElement | null;
       if (look) {
         const w = WINDOWS.find((x) => x.id === look.dataset.look);
@@ -58,13 +62,20 @@ export class Pages {
 
   private route() {
     const h = decodeURIComponent(location.hash.slice(1));
-    if (h === 'projects') this.show(() => this.renderList(), 'projects');
-    else if (h.startsWith('projects/')) {
+    const was = this.isOpen;
+    if (h.startsWith('projects/')) {
       const p = projects.find((x) => x.id === h.slice(9));
-      if (p) this.show(() => this.renderProject(p), 'projects');
-      else location.hash = '#projects';
-    } else if (h === 'profile') this.show(() => this.renderProfile(), 'profile');
-    else this.hide();
+      if (p) return this.show(() => this.renderProject(p), 'projects');
+      location.hash = '#projects';
+      return;
+    }
+    // the list and the profile are part of the home page, below the street
+    this.hide();
+    if (h === 'projects' || h === 'profile') {
+      // drop the hash, so the same link works again
+      history.replaceState(null, '', location.pathname + location.search);
+      this.onSection(h, was);
+    }
   }
 
   private show(render: () => void, tab: string) {
@@ -91,31 +102,32 @@ export class Pages {
     this.onChange(false);
   }
 
+  /** A card for the gallery: projects with real pictures show them; the rest are words only. */
   private card(p: Project) {
     const stack = (p.stack ?? []).slice(0, 4).map((s) => `<li>${esc(s)}</li>`).join('');
-    const cover = p.cover?.src ?? `./projects/covers/${p.id}.webp`;
-    return `<li><a class="pcard" href="#projects/${esc(p.id)}">
-      <span class="pcard-cover"><img src="${esc(cover)}" alt="" loading="lazy" decoding="async"></span>
+    const pic = p.cover?.src || '';
+    return `<div class="gitem" data-h="${pic ? 560 : 280}"><a class="pcard${pic ? ' pcard--pic' : ' pcard--text'}" href="#projects/${esc(p.id)}">
+      ${pic ? `<span class="pcard-cover"><img src="${esc(pic)}" alt="" loading="lazy" decoding="async"></span>` : ''}
       <span class="pcard-status pcard-status--${p.status}">${esc(statusLabel[p.status])}</span>
       <strong class="pcard-title">${esc(p.title)}</strong>
       <span class="pcard-summary">${esc(p.summary)}</span>
       ${stack ? `<ul class="pcard-stack">${stack}</ul>` : ''}
       <span class="pcard-more" aria-hidden="true">Read →</span>
-    </a></li>`;
+    </a></div>`;
   }
 
-  private renderList() {
+  listHTML() {
     const seen = new Set<string>();
     const groups = this.groups.map((g) => ({ ...g, ps: g.ids.map((id) => projects.find((p) => p.id === id)).filter((p): p is Project => !!p) }));
     groups.forEach((g) => g.ps.forEach((p) => seen.add(p.id)));
     const rest = projects.filter((p) => !seen.has(p.id));
     if (rest.length) groups.push({ room: 'Elsewhere on the street', where: '', ids: [], ps: rest });
-    this.body.innerHTML = `
+    return `
       <div class="page-wrap">
         <header class="page-head">
-          <h2 class="page-title" tabindex="-1" data-focus>${projects.length} projects</h2>
+          <h2 class="page-title">${projects.length} projects</h2>
         </header>
-        <ul class="pgrid pgrid-all">${groups.flatMap((g) => g.ps).map((p) => this.card(p)).join('')}</ul>
+        <div class="gallery">${groups.flatMap((g) => g.ps).map((p) => this.card(p)).join('')}</div>
       </div>`;
   }
 
@@ -140,7 +152,7 @@ export class Pages {
     enhanceMedia(this.body);
   }
 
-  private renderProfile() {
+  profileHTML() {
     const facts: [string, string][] = [
       ['Studying', 'Honours Systems Design Engineering<br><span>University of Waterloo · 2026–2031</span>'],
       ['Awards', person.scholarships.map(esc).join('<br>')],
@@ -149,13 +161,13 @@ export class Pages {
     ];
     const built = projects.filter((p) => p.status === 'shipped').length;
     const teams = projects.filter((p) => p.status === 'team').length;
-    this.body.innerHTML = `
+    return `
       <div class="page-wrap profile">
         <figure class="profile-photo">
-          <img src="./profile/photo.jpg" alt="${esc(person.name)}" width="615" height="912" decoding="async">
+          <img src="./profile/photo.jpg" alt="${esc(person.name)}" width="615" height="912" loading="lazy" decoding="async">
         </figure>
         <div class="profile-text">
-          <h2 class="page-title" tabindex="-1" data-focus>About me</h2>
+          <h2 class="page-title">About me</h2>
           <p class="profile-intro">Moving around my entire childhood, I learned to quickly adapt and that the best outcomes always come with some risk and novelty. This is why I love building things, there's always something new to try.</p>
           <ul class="profile-counts">
             <li><strong>${projects.length}</strong><span>projects on the street</span></li>
@@ -165,7 +177,6 @@ export class Pages {
           <dl class="profile-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
           <p class="profile-contact">Contact me, I love questions</p>
           <div class="profile-links">${this.links}</div>
-          <a class="profile-cta" href="#projects">See the projects →</a>
         </div>
       </div>`;
   }
