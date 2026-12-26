@@ -748,6 +748,56 @@ def three_cats(F):
     cat_splayed('catB', (0.44, 2.53, F), -0.35, 0.27, black, belly=white)
     cat('catC', (0.84, 2.44, F), look + 0.2, 0.235, black, white=white, tip=True, socks=True, head_tilt=0.12, tail_side=1, lean=0.05)
 
+
+def wire_pigeon(name, p, face, M, s=1.0, head_turn=0.0):
+    """A town pigeon perched on a wire: blue-grey, the green-and-purple sheen
+    on its neck, two black bars across each wing, pink feet curled round the
+    wire. p: the point on the wire under its feet; face: the way it looks."""
+    import bmesh
+    T = Matrix.Translation(Vector(p)) @ Matrix.Rotation(face, 4, 'Z') @ Matrix.Diagonal((s, s, s, 1))
+    H = Matrix.Translation((0.05, 0, 0.078)) @ Matrix.Rotation(head_turn, 4, 'Z')
+    mats = {
+        'body': varied('pg2_body', (0.27, 0.28, 0.33), 0.06, 0.6),
+        'neck': solid('pg2_neck', (0.22, 0.36, 0.3), 0.35, metal=0.45),
+        'wing': varied('pg2_wing', (0.33, 0.34, 0.39), 0.05, 0.65),
+        'bar': solid('pg2_bar', (0.06, 0.06, 0.07), 0.7),
+        'beak': solid('pg2_beak', (0.15, 0.13, 0.12), 0.5),
+        'cere': solid('pg2_cere', (0.85, 0.84, 0.8), 0.6),
+        'eye': solid('pg2_eye', (0.85, 0.4, 0.08), 0.2),
+        'feet': solid('pg2_feet', (0.72, 0.36, 0.36), 0.5),
+    }
+    parts = {k: [] for k in mats}
+    parts['body'] += [((0.0, 0, 0.034), (0.05, 0.03, 0.028), (0, -0.3, 0)),       # plump body, chest up
+                      ((0.026, 0, 0.042), (0.03, 0.027, 0.03), (0, 0, 0)),        # the full breast
+                      ((-0.058, 0, 0.026), (0.036, 0.017, 0.006), (0, -0.28, 0)),  # tail, dark-tipped
+                      ((0.05, 0, 0.078), (0.018, 0.016, 0.017), (0, 0, 0))]       # placeholder; head is drawn below
+    parts['body'].pop()
+    parts['neck'] += [((0.038, 0, 0.06), (0.019, 0.019, 0.022), (0, 0.3, 0))]
+    for sg in (-1, 1):
+        parts['wing'].append(((-0.012, sg * 0.024, 0.042), (0.048, 0.009, 0.021), (sg * 0.15, -0.22, 0)))
+        for dx in (-0.006, -0.022):
+            parts['bar'].append(((dx, sg * 0.031, 0.036), (0.004, 0.003, 0.014), (sg * 0.15, -0.22, 0)))
+        parts['feet'].append(((0.004, sg * 0.008, 0.006), (0.003, 0.003, 0.009), (0, 0, 0)))
+        parts['feet'].append(((0.008, sg * 0.008, -0.001), (0.008, 0.0025, 0.0025), (0, 0.5, 0)))   # toes over the wire
+    parts['bar'].append(((-0.088, 0, 0.018), (0.008, 0.017, 0.004), (0, -0.28, 0)))   # the black tail band
+    head = {'body': [((0, 0, 0), (0.019, 0.017, 0.018), (0, 0, 0))],
+            'beak': [((0.023, 0, -0.004), (0.011, 0.0035, 0.0035), (0, 0.2, 0))],
+            'cere': [((0.018, 0, 0.0), (0.004, 0.004, 0.003), (0, 0, 0))],
+            'eye': [((0.011, sg * 0.013, 0.004), (0.003, 0.002, 0.003), (0, 0, 0)) for sg in (-1, 1)]}
+    for k, m in mats.items():
+        bm = bmesh.new()
+        if parts[k]: _ellipsoids(bm, parts[k], T)
+        if k in head: _ellipsoids(bm, head[k], T @ H)
+        if not bm.verts: bm.free(); continue
+        me = bpy.data.meshes.new(name + '_' + k); bm.to_mesh(me); bm.free()
+        for f in me.polygons: f.use_smooth = True
+        link(bpy.data.objects.new(name + '_' + k, me)).data.materials.append(m)
+
+
+def on_string(a, b, sag, t):
+    a, b = Vector(a), Vector(b)
+    return a.lerp(b, t) + Vector((0, 0, -sag * 4 * t * (1 - t) + 0.004))
+
 def build(G, F, pigeon):
     """F: the roof's top surface. pigeon: the street's pigeon maker.
     Four things, each done properly, tied together by the bulbs: the
@@ -772,3 +822,8 @@ def build(G, F, pigeon):
     bulb_string(tL, ridge_w, 0.12, M)
     pigeon(ridge_bird.x, ridge_bird.y, ridge_bird.z - 0.01, -1.4)
     three_cats(F)
+    # pigeons on the lights: a pair on the long string, side by side but not
+    # quite looking the same way, and one alone on the string to the glasshouse
+    wire_pigeon('pgw1', on_string(tL, tR, 0.17, 7.5 / 17), -1.75, M, 1.0, head_turn=0.3)
+    wire_pigeon('pgw2', on_string(tL, tR, 0.17, 8.5 / 17), -1.45, M, 0.95)
+    wire_pigeon('pgw3', on_string(tR, ridge_e, 0.09, 0.45), -2.3, M, 1.0, head_turn=-0.4)
