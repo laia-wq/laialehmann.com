@@ -578,11 +578,10 @@ export class CanalScene {
     el.style.height = `${ch}px`;
     this.events.onLayout?.({ left, top, width: cw, height: ch });
     if (!this.fallback) {
-      // sharp on retina, but never more than ~2.1M pixels of shader work a frame
-      // as sharp as the screen (up to 3x and ~6.5M pixels); steps down if frames run slow
+      // as sharp as the screen (up to 3x and ~6.5M pixels), always
       // one canvas pixel per screen pixel, so the browser never stretches it
       let dpr = Math.min(window.devicePixelRatio || 1, 3);
-      dpr = Math.max(1, Math.min(dpr, Math.sqrt(6.5e6 / (cw * ch))) * this.quality);
+      dpr = Math.max(1, Math.min(dpr, Math.sqrt(6.5e6 / (cw * ch))));
       this.canvas.width = Math.round(cw * dpr);
       this.canvas.height = Math.round(ch * dpr);
       this.gl?.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -807,38 +806,51 @@ export class CanalScene {
     this.useFit();
     this.draw();
   }
-  private quality = 1;
   private frames: number[] = [];
   private lastFrame = 0;
   private slow = 0;
   private moving = false;
   private stillT = 0;
   private calmFrom = 0;
+  /** ms between frames: ~60, ~33, ~22 a second */
+  private static GAPS = [12, 28, 44];
+  private tier = 0;
+  private goodSince = 0;
+  private triedUp = 0;
+  private upWait = 15000;
   private loop = () => {
     this.raf = requestAnimationFrame(this.loop);
     if (document.hidden || this.paused || this.lost || (!this.motion && !this.intro && !this.lightsOff)) { this.lastFrame = 0; return; }
-    // 60 frames a second is plenty for water and smoke: on 120 Hz screens, draw every other frame
+    // 60 frames a second is plenty for water and smoke (120 Hz screens draw
+    // every other frame). A computer that can't keep up gets fewer frames of
+    // animation instead of a blurrier street: the street always stays at full
+    // sharpness, only the ripples and smoke update less often.
     const t = performance.now();
-    if (t - this.lastDraw < 12) return;
+    const gap = CanalScene.GAPS[this.tier];
+    if (t - this.lastDraw < gap) return;
     this.lastDraw = t;
     this.draw();
-    // A slow machine: draw at a lower resolution rather than stutter. Only the
-    // calm street counts: a zoom (and the close-up loading with it) is a burst
-    // of work, not a sign the device is slow. Two slow stretches in a row step
-    // the resolution down; steady fast frames step it back up.
+    // Only the calm street counts: a zoom (and the close-up loading with it) is
+    // a burst of work, not a sign the computer is slow.
     const busy = this.view || t < this.calmFrom;
     if (busy) this.frames = [];
     else if (this.lastFrame && t - this.lastFrame < 250) {
       this.frames.push(t - this.lastFrame);
-      if (this.frames.length >= 90) {
+      if (this.frames.length >= 60) {
         const sorted = [...this.frames].sort((a, b) => a - b);
         const typical = sorted[Math.floor(sorted.length / 2)];
         this.frames = [];
-        if (typical > 24) {
-          if (++this.slow >= 2 && this.quality > 0.5) { this.quality *= 0.8; this.slow = 0; this.resize(); }
+        // slow = frames arrive well after they were due (at 60 a second, due every ~16.7ms)
+        const due = Math.max(gap, 16.7);
+        if (typical > due * 1.45) {
+          if (++this.slow >= 2 && this.tier < CanalScene.GAPS.length - 1) {
+            this.tier++; this.slow = 0;
+            if (t - this.triedUp < 6000) this.upWait = Math.min(this.upWait * 2, 240000);  // just failed a step up: wait longer next time
+            this.goodSince = t;
+          }
         } else {
           this.slow = 0;
-          if (typical < 18 && this.quality < 1) { this.quality = Math.min(1, this.quality / 0.8); this.resize(); }
+          if (this.tier > 0 && t - this.goodSince > this.upWait) { this.tier--; this.triedUp = t; this.goodSince = t; }
         }
       }
     }
@@ -902,7 +914,7 @@ export class CanalScene {
     gl.uniform1f(this.u.uFit, 0);
     // while the camera flies, a lighter canvas (motion hides it); full sharpness once it stops
     let dpr = Math.min(window.devicePixelRatio || 1, 3);
-    dpr = Math.min(dpr, Math.sqrt(6.5e6 / (f.w * f.h))) * this.quality;
+    dpr = Math.min(dpr, Math.sqrt(6.5e6 / (f.w * f.h)));
     if (this.moving) dpr = Math.min(dpr, 1.1);
     dpr = Math.max(dpr, 0.75);
     const cw = Math.round(f.w * dpr), ch = Math.round(f.h * dpr);
