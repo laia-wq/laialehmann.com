@@ -657,6 +657,8 @@ export class CanalScene {
   private quality = 1;
   private frames: number[] = [];
   private lastFrame = 0;
+  private slow = 0;
+  private calmFrom = 0;
   private loop = () => {
     this.raf = requestAnimationFrame(this.loop);
     if (document.hidden || this.paused || this.lost || (!this.motion && !this.intro && !this.lightsOff)) { this.lastFrame = 0; return; }
@@ -665,13 +667,24 @@ export class CanalScene {
     if (t - this.lastDraw < 12) return;
     this.lastDraw = t;
     this.draw();
-    // a slow machine: draw at a lower resolution rather than stutter
-    if (this.lastFrame && t - this.lastFrame < 250) {
+    // A slow machine: draw at a lower resolution rather than stutter. Only the
+    // calm street counts: a zoom (and the close-up loading with it) is a burst
+    // of work, not a sign the device is slow. Two slow stretches in a row step
+    // the resolution down; steady fast frames step it back up.
+    const busy = this.view || t < this.calmFrom;
+    if (busy) this.frames = [];
+    else if (this.lastFrame && t - this.lastFrame < 250) {
       this.frames.push(t - this.lastFrame);
       if (this.frames.length >= 90) {
-        const avg = this.frames.reduce((a, b) => a + b, 0) / this.frames.length;
+        const sorted = [...this.frames].sort((a, b) => a - b);
+        const typical = sorted[Math.floor(sorted.length / 2)];
         this.frames = [];
-        if (avg > 24 && this.quality > 0.5) { this.quality *= 0.8; this.resize(); }
+        if (typical > 24) {
+          if (++this.slow >= 2 && this.quality > 0.5) { this.quality *= 0.8; this.slow = 0; this.resize(); }
+        } else {
+          this.slow = 0;
+          if (typical < 18 && this.quality < 1) { this.quality = Math.min(1, this.quality / 0.8); this.resize(); }
+        }
       }
     }
     this.lastFrame = t;
@@ -714,6 +727,7 @@ export class CanalScene {
     if (!this.gl || this.fallback) return false;
     const was = this.view;
     this.view = v;
+    this.calmFrom = performance.now() + 2000;
     if (v) this.applyView();
     else if (was) { this.gl.uniform4f(this.u.uView, 1, 1, 0, 0); this.resize(); }
     return true;
@@ -724,8 +738,9 @@ export class CanalScene {
     // fill the whole stage while zoomed: margins become more street
     if (this.canvas.style.width !== `${f.w}px`) {
       this.canvas.style.width = `${f.w}px`; this.canvas.style.height = `${f.h}px`;
-      let dpr = Math.min(window.devicePixelRatio || 1, 1.75);
-      dpr = Math.min(dpr, Math.sqrt(2.1e6 / (f.w * f.h)));
+      // same sharpness rule as the normal view (resize)
+      let dpr = Math.min(window.devicePixelRatio || 1, 2, this.img!.naturalWidth / f.width);
+      dpr = Math.max(1, Math.min(dpr, Math.sqrt(5e6 / (f.w * f.h))) * this.quality);
       this.canvas.width = Math.round(f.w * dpr); this.canvas.height = Math.round(f.h * dpr);
       gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     }
