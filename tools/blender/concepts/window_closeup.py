@@ -528,31 +528,26 @@ def sash_frame(spec, c, t, n, w, h, paint):
     return st, top, zs, r
 
 
-STREET_FRAMED = ('community', 'swarm', 'robot')
+CLEAR_CURTAINS = ('community',)
 
 
 def street_frames(sc, skip=None):
-    """The street's own windows for these zooms get the close-up's frame, so the
-    window seen from the street is the one the zoom arrives at. Their simple
-    street bars go; the lit glass stays."""
+    """The street's project windows keep the same dark bars as every other
+    window on the street. Only the curtains hung outside the community
+    windows' glass go, so the windows can be seen."""
     import zoom_props as ZP
     bpy.context.view_layer.update()
-    for zid in STREET_FRAMED:
-        if zid == skip: continue   # a zoom builds its own window's frame
-        spec = ZP.ZOOMS[zid]
-        paint = painted_wood('zoom_frame_' + zid, spec.get('paint', (0.8, 0.76, 0.66)))
-        for gp in spec['glass']:
+    for zid in CLEAR_CURTAINS:
+        if zid == skip: continue
+        for gp in ZP.ZOOMS[zid]['glass']:
             g = ZP.find_glass(sc, gp)
             c, t, n, w, h = ZP.frame_of(g, ZP.STREET_DIR)
             for o in list(sc.objects):
-                if o.type not in ('MESH', 'CURVE') or o is g: continue
-                if o.name.split('.')[0] not in ('mull', 'win_mull', 'bay_mull', 'curtain'): continue   # curtains hung outside the glass hid the community windows
+                if o.type not in ('MESH', 'CURVE') or o.name.split('.')[0] != 'curtain': continue
                 lo, hi = ZP._bb(o); q = (lo + hi) / 2 - c
                 if abs(q.dot(t)) < w / 2 + 0.01 and -0.06 < -q.dot(n) < 0.08 and abs(q.z) < h / 2 + 0.01:
                     o.hide_render = True
-            sash_frame(spec, c, t, n, w, h, paint)
-            print('STREET FRAME', zid, tuple(round(v, 2) for v in c))
-
+            print('CURTAINS CLEARED', zid, tuple(round(v, 2) for v in c))
 
 def zoom_generic(sc, street_cam, G, zid):
     """A zoom described in zoom_props.ZOOMS: one or more windows, each found by
