@@ -272,12 +272,14 @@ async function bootScene() {
     live.textContent = on ? 'Lights on.' : 'Lights off.';
   });
   await scene.ready;
-  // the yellow windows not looked into yet pulse every few seconds while the street is in view
+  // the yellow windows not looked into yet pulse while the street is in view: often at first, then less
   const beckon = () => {
     const allIds = [...new Set(WINDOWS.map((w) => w.id))].filter((id) => quadsFor(id).length);
     if (allIds.some((id) => !visited.has(id)) && !scene.paused && !document.hidden && scrollY < innerHeight * 0.5) scene.beckon();
-    setTimeout(beckon, 8000);
+    // each round of pulses lasts 3.3 s; then a 5 s rest for the first 30 s on the street, 15 s after that
+    setTimeout(beckon, 3300 + (performance.now() - beckonFrom < 30000 ? 5000 : 15000));
   };
+  const beckonFrom = performance.now() + (scene.introLeft + 0.8) * 1000;
   setTimeout(beckon, (scene.introLeft + 0.8) * 1000);
   // the boat's glass isn't in the rendered glass mask, so its window shapes are always added
   await scene.setHighlights((await zoomQuads).flat(), quadsFor('firsts'));
