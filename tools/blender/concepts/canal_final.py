@@ -3038,6 +3038,31 @@ for style, (x, y, z, h), wall in zip(('corbel', 'hood', 'flue', 'cowl', 'rendere
         sphere('smoke', (sp.x + k * 0.1, sp.y + k * 0.04, sp.z + 0.27 + k * 0.22), 0.09 + k * 0.045, sm, 12)
 # B roof clutter
 box('B_roofwall', (0.6, 3.15, topB + 0.2), (3.1, 1.8, 0.3), plaster_g, bevel=0.01)
+# the soot smudge low on the cowl chimney's street-facing side
+def grime(name, centre, size, yaw, strength=0.85):
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = (0.09, 0.075, 0.06, 1); b.inputs['Roughness'].default_value = 0.95
+    tc = nt.nodes.new('ShaderNodeTexCoord')
+    # distance from the middle across the face only (x and z; y is the decal's thickness)
+    sep = nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(tc.outputs['Generated'], sep.inputs['Vector'])
+    cmb = nt.nodes.new('ShaderNodeCombineXYZ'); nt.links.new(sep.outputs['X'], cmb.inputs['X']); nt.links.new(sep.outputs['Z'], cmb.inputs['Z'])
+    cmb.inputs['Y'].default_value = 0.5
+    dist = nt.nodes.new('ShaderNodeVectorMath'); dist.operation = 'DISTANCE'; dist.inputs[1].default_value = (0.5, 0.5, 0.5)
+    nt.links.new(cmb.outputs['Vector'], dist.inputs[0])
+    fall = nt.nodes.new('ShaderNodeMapRange'); fall.inputs['From Min'].default_value = 0.04; fall.inputs['From Max'].default_value = 0.5
+    fall.inputs['To Min'].default_value = 1.0; fall.inputs['To Max'].default_value = 0.0
+    nt.links.new(dist.outputs['Value'], fall.inputs['Value'])
+    nz = nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 2.5; nz.inputs['Detail'].default_value = 3
+    nt.links.new(tc.outputs['Generated'], nz.inputs['Vector'])
+    nr = nt.nodes.new('ShaderNodeMapRange'); nr.inputs['From Min'].default_value = 0.25; nr.inputs['From Max'].default_value = 0.6
+    nt.links.new(nz.outputs['Fac'], nr.inputs['Value'])
+    mul = nt.nodes.new('ShaderNodeMath'); mul.operation = 'MULTIPLY'; nt.links.new(fall.outputs['Result'], mul.inputs[0]); nt.links.new(nr.outputs['Result'], mul.inputs[1])
+    mul2 = nt.nodes.new('ShaderNodeMath'); mul2.operation = 'MULTIPLY'; mul2.inputs[1].default_value = strength
+    nt.links.new(mul.outputs['Value'], mul2.inputs[0]); nt.links.new(mul2.outputs['Value'], b.inputs['Alpha'])
+    d = box(name, centre, size, m, bevel=0); d.rotation_euler = (0, 0, yaw)
+    return d
+# (not used: the cowl chimney's soot smudge is carried over onto the street image
+# itself from the old render, so it is exactly the mark it had)
 # the roof is one person's allotment: a glasshouse of old sashes, crate beds, a tea corner (roof_garden.py)
 import roof_garden as RGD
 _b = set(bpy.data.objects.keys()); RGD.build(globals(), topB + 0.35, pigeon); GROUPS_EXTRA['roofgarden'] = set(bpy.data.objects.keys()) - _b

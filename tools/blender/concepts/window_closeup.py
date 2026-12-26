@@ -505,10 +505,12 @@ def sash_frame(spec, c, t, n, w, h, paint):
             bx('zf_stile', sg * (w / 2 - st / 2), (top - h / 2) / 2, -0.012, st, top + h / 2, 0.03, paint)
         bx('zf_rail', 0, -h / 2 + 0.025, -0.014, w - 0.004, 0.05, 0.024, paint)
         bx('zf_rail', 0, top - st / 2, -0.014, w - 0.004, st, 0.024, paint)
-        bx('zf_meet', 0, (top - h / 2) / 2 + 0.012, -0.01, 0.03, top + h / 2 - 0.05, 0.034, paint)
-        gw = (w - 2 * st - 0.03) / 2
+        # where the two sashes meet: the same size and depth as the bars, so the
+        # three upright lines read as one even grid, all one shade
+        bx('zf_meet', 0, (top - h / 2) / 2 + 0.012, -0.004, 0.012, top + h / 2 - 0.05, 0.016, paint)
+        gw = (w - 2 * st - 0.012) / 2
         for sg in (-1, 1):
-            ca = sg * (0.015 + gw / 2)
+            ca = sg * (0.006 + gw / 2)
             bx('zf_bar', ca, (top - h / 2) / 2 + 0.012, -0.004, 0.012, top + h / 2 - 0.05, 0.016, paint)
             for f in (1 / 3, 2 / 3):
                 bx('zf_bar', ca, -h / 2 + 0.05 + (top + h / 2 - 0.05) * f, -0.005, gw, 0.012, 0.011, paint)
