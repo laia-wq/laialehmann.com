@@ -487,6 +487,71 @@ def design_windows(sc, street_cam, G):
 
 
 # ---------------------------------------------------------------- any other window zoom
+def sash_frame(spec, c, t, n, w, h, paint):
+    """The close-up's painted frame for a window: two sashes, each split into a
+    4-by-3 grid with the other (arched head with fan bars where spec['arch']).
+    Built at the street glass, so the street and the close-up share it."""
+    P = lambda a, z, o_=0.0: c + t * a + Vector((0, 0, z)) - n * o_
+    yaw = math.atan2(t.y, t.x)
+    r = zs = None
+    def bx(name, a, z, o_, sa, sz, sd, mat, bev=0.003):
+        b_ = box(name, P(a, z, o_), (sa, sd, sz), mat, bevel=bev); b_.rotation_euler = (0, 0, yaw); return b_
+    st = min(0.03, w * 0.08)
+    top = h / 2
+    if spec.get('arch'):
+        r = w / 2; zs = h / 2 - r; top = zs
+    if spec.get('frame', True):
+        for sg in (-1, 1):
+            bx('zf_stile', sg * (w / 2 - st / 2), (top - h / 2) / 2, -0.012, st, top + h / 2, 0.03, paint)
+        bx('zf_rail', 0, -h / 2 + 0.025, -0.014, w - 0.004, 0.05, 0.024, paint)
+        bx('zf_rail', 0, top - st / 2, -0.014, w - 0.004, st, 0.024, paint)
+        bx('zf_meet', 0, (top - h / 2) / 2 + 0.012, -0.01, 0.03, top + h / 2 - 0.05, 0.034, paint)
+        gw = (w - 2 * st - 0.03) / 2
+        for sg in (-1, 1):
+            ca = sg * (0.015 + gw / 2)
+            bx('zf_bar', ca, (top - h / 2) / 2 + 0.012, -0.004, 0.012, top + h / 2 - 0.05, 0.016, paint)
+            for f in (1 / 3, 2 / 3):
+                bx('zf_bar', ca, -h / 2 + 0.05 + (top + h / 2 - 0.05) * f, -0.005, gw, 0.012, 0.011, paint)
+        if spec.get('arch'):
+            for j in range(18):
+                a0, a1 = math.pi * j / 18, math.pi * (j + 1) / 18; am = (a0 + a1) / 2
+                rr = r - st / 2
+                b_ = box('zf_head', P(rr * math.cos(am), zs + rr * math.sin(am), -0.012), ((a1 - a0) * rr * 1.08, 0.03, st), paint, bevel=0.002)
+                b_.rotation_euler = Matrix.Rotation(yaw, 3, 'Z').to_euler() if False else (0, 0, 0)
+                b_.rotation_euler = (Matrix.Rotation(yaw, 3, 'Z') @ Matrix.Rotation(-(am + math.pi / 2), 3, 'Y')).to_euler()
+            for a in (math.pi / 4, math.pi / 2, 3 * math.pi / 4):
+                p0 = P(0, zs, -0.004); p1 = p0 + (t * math.cos(a) + Vector((0, 0, math.sin(a)))) * (r - st)
+                b_ = box('zf_bar', (p0 + p1) / 2, (0.012, 0.016, (p1 - p0).length), paint, bevel=0.002)
+                b_.rotation_euler = (p1 - p0).to_track_quat('Z', 'Y').to_euler()
+    return st, top, zs, r
+
+
+STREET_FRAMED = ('community', 'swarm', 'robot')
+
+
+def street_frames(sc, skip=None):
+    """The street's own windows for these zooms get the close-up's frame, so the
+    window seen from the street is the one the zoom arrives at. Their simple
+    street bars go; the lit glass stays."""
+    import zoom_props as ZP
+    bpy.context.view_layer.update()
+    for zid in STREET_FRAMED:
+        if zid == skip: continue   # a zoom builds its own window's frame
+        spec = ZP.ZOOMS[zid]
+        paint = painted_wood('zoom_frame_' + zid, spec.get('paint', (0.8, 0.76, 0.66)))
+        for gp in spec['glass']:
+            g = ZP.find_glass(sc, gp)
+            c, t, n, w, h = ZP.frame_of(g, ZP.STREET_DIR)
+            for o in list(sc.objects):
+                if o.type not in ('MESH', 'CURVE') or o is g: continue
+                if o.name.split('.')[0] not in ('mull', 'win_mull', 'bay_mull', 'curtain'): continue   # curtains hung outside the glass hid the community windows
+                lo, hi = ZP._bb(o); q = (lo + hi) / 2 - c
+                if abs(q.dot(t)) < w / 2 + 0.01 and -0.06 < -q.dot(n) < 0.08 and abs(q.z) < h / 2 + 0.01:
+                    o.hide_render = True
+            sash_frame(spec, c, t, n, w, h, paint)
+            print('STREET FRAME', zid, tuple(round(v, 2) for v in c))
+
+
 def zoom_generic(sc, street_cam, G, zid):
     """A zoom described in zoom_props.ZOOMS: one or more windows, each found by
     the street's glass nearest a point. Their glass becomes frosted and lit
@@ -632,33 +697,7 @@ def zoom_generic(sc, street_cam, G, zid):
         yaw = math.atan2(t.y, t.x)
         def bx(name, a, z, o_, sa, sz, sd, mat, bev=0.003):
             b_ = box(name, P(a, z, o_), (sa, sd, sz), mat, bevel=bev); b_.rotation_euler = (0, 0, yaw); return b_
-        st = min(0.03, w * 0.08)
-        top = h / 2
-        if spec.get('arch'):
-            r = w / 2; zs = h / 2 - r; top = zs
-        if spec.get('frame', True):
-            for sg in (-1, 1):
-                bx('zf_stile', sg * (w / 2 - st / 2), (top - h / 2) / 2, -0.012, st, top + h / 2, 0.03, paint)
-            bx('zf_rail', 0, -h / 2 + 0.025, -0.014, w - 0.004, 0.05, 0.024, paint)
-            bx('zf_rail', 0, top - st / 2, -0.014, w - 0.004, st, 0.024, paint)
-            bx('zf_meet', 0, (top - h / 2) / 2 + 0.012, -0.01, 0.03, top + h / 2 - 0.05, 0.034, paint)
-            gw = (w - 2 * st - 0.03) / 2
-            for sg in (-1, 1):
-                ca = sg * (0.015 + gw / 2)
-                bx('zf_bar', ca, (top - h / 2) / 2 + 0.012, -0.004, 0.012, top + h / 2 - 0.05, 0.016, paint)
-                for f in (1 / 3, 2 / 3):
-                    bx('zf_bar', ca, -h / 2 + 0.05 + (top + h / 2 - 0.05) * f, -0.005, gw, 0.012, 0.011, paint)
-            if spec.get('arch'):
-                for j in range(18):
-                    a0, a1 = math.pi * j / 18, math.pi * (j + 1) / 18; am = (a0 + a1) / 2
-                    rr = r - st / 2
-                    b_ = box('zf_head', P(rr * math.cos(am), zs + rr * math.sin(am), -0.012), ((a1 - a0) * rr * 1.08, 0.03, st), paint, bevel=0.002)
-                    b_.rotation_euler = Matrix.Rotation(yaw, 3, 'Z').to_euler() if False else (0, 0, 0)
-                    b_.rotation_euler = (Matrix.Rotation(yaw, 3, 'Z') @ Matrix.Rotation(-(am + math.pi / 2), 3, 'Y')).to_euler()
-                for a in (math.pi / 4, math.pi / 2, 3 * math.pi / 4):
-                    p0 = P(0, zs, -0.004); p1 = p0 + (t * math.cos(a) + Vector((0, 0, math.sin(a)))) * (r - st)
-                    b_ = box('zf_bar', (p0 + p1) / 2, (0.012, 0.016, (p1 - p0).length), paint, bevel=0.002)
-                    b_.rotation_euler = (p1 - p0).to_track_quat('Z', 'Y').to_euler()
+        st, top, zs, r = sash_frame(spec, c, t, n, w, h, paint)
         # frosted glass, lit from behind
         fo = -spec.get('frost_out', -0.004)
         if spec.get('frame', True):

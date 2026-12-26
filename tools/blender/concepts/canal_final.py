@@ -3636,6 +3636,8 @@ if not os.environ.get('CLOSEUP') and not os.environ.get('BOAT_CLOSEUP'):
         import json as _json
         _json.dump(_db, open(os.environ['DRESS_BOXES'], 'w'))
         print('DRESS_BOXES', len(_db)); sys.exit(0)
+if not os.environ.get('BOAT_CLOSEUP'):
+    WCU.street_frames(sc, skip=os.environ.get('CLOSEUP'))   # the zoom windows' frames, in the street too
 if os.environ.get('STREET_PROBE_BOX'):
     bpy.context.view_layer.update()
     _bx = list(map(float, os.environ['STREET_PROBE_BOX'].split(',')))

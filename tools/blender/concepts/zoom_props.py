@@ -24,7 +24,8 @@ ZOOMS = {
     'firsts':    {'glass': [(0.14, -1.45, 0.45), (0.55, -1.3, 0.45), (0.96, -1.15, 0.45)], 'frame': False, 'frost_out': 0.002, 'W0': 2.2, 'W1': 1.25, 'elev': 0.2,
                   'teams': ['forest-loss', 'physics-engine', 'signwise']},
     'robot':     {'glass': [(-3.45, 1.33, 3.16)], 'sill_out': 0.055, 'prop_scale': 1.3, 'arch': True, 'clip_keep': 0.172, 'clear_front': 0.15, 'W0': 1.55, 'W1': 1.2, 'elev': 0.1, 'lens': 20, 'arc': 0.6, 'teams': ['brita-robot']},   # the bakery stands close in front: a wide lens from the gap
-    'watif':     {'glass': [(0.21, 2.33, 2.08)], 'prop_scale': 1.35, 'W0': 1.55, 'W1': 1.25, 'elev': 0.12, 'teams': ['watif']},
+    'watif':     {'glass': [(0.21, 2.33, 2.08)], 'frame': False, 'frost_out': 0.002, 'keep_mull': [True],   # its own street window, not the generic sash
+                  'prop_scale': 1.35, 'W0': 1.55, 'W1': 1.25, 'elev': 0.12, 'teams': ['watif']},
     # the red bay's front and side glass (rain) and the casement to its right (fire)
     'lilies':    {'glass': [(3.49, -0.14, 1.97), (3.79, 0.01, 1.97), (4.26, 0.28, 1.95)], 'frame': False, 'frost_out': 0.002, 'keep_mull': [False, False, True],
                   'W0': 2.3, 'W1': 1.95, 'elev': 0.16, 'side': 0.45,
