@@ -56,8 +56,8 @@ export interface Project {
   stack?: string[];
   links?: ProjectLink[];
   media?: ProjectMedia[];
-  /** The main picture: top of the write-up and on the project's card. Without one,
-   *  the card shows the project's window from the street. */
+  /** The main picture: top of the write-up and on the project's gallery card.
+   *  Always the best shot from the pictures or videos given for the project. */
   cover?: ProjectMedia;
   /** Key of the 3D miniature. */
   object?: string;
@@ -185,8 +185,9 @@ export const projects: Project[] = [
       { label: "View on GitHub", href: "https://github.com/laia-wq/signwise" },
       { label: "LinkedIn post", href: "https://www.linkedin.com/feed/update/urn:li:activity:7516558611482079232/" },
     ],
-    cover: { src: "projects/signwise/home.webp", alt: "Signwise's home page: “Your first signs start here”, the A to Z letter grid and the illustrated handshape for A", caption: "The home page, with a letter grid and an illustrated handshape for each letter" },
+    cover: { src: "projects/signwise/cover.webp", alt: "Signing Z at the webcam: the tracked hand points are drawn over the video, the fingertip leaves a cyan trail, and the match score reads 78", caption: "Tracing Z: the app follows the fingertip and scores the shape as it goes" },
     media: [
+      { src: "projects/signwise/home.webp", alt: "Signwise's home page: “Your first signs start here”, the A to Z letter grid and the illustrated handshape for A", caption: "The home page, with a letter grid and an illustrated handshape for each letter", section: "What it does" },
       { src: "projects/signwise/clip-practice.jpg", video: "projects/signwise/clip-practice.mp4", alt: "Practising V at the webcam: the tracked hand points are drawn over the video and the match score climbs from 30 to 100", caption: "Practising V: the score climbs as the fingers settle into the shape, then it has to hold steady", section: "What it does" },
       { src: "projects/signwise/motion-letter.webp", alt: "The lesson for J: the handshape with an arrow for the hook, the steps, and the camera panel", caption: "J has a movement, so its lesson explains how to trace it", section: "What it does" },
       { src: "projects/signwise/clip-motion.jpg", video: "projects/signwise/clip-motion.mp4", alt: "Signing Z in a test: the index fingertip draws a cyan trail as it traces the letter", caption: "Tracing Z in a test: the fingertip leaves a trail as the app follows the path", section: "What it does" },
@@ -235,9 +236,7 @@ export const projects: Project[] = [
     links: [
       { label: "View on GitHub", href: "https://github.com/laia-wq/forest-loss-detection" },
     ],
-    media: [
-      { src: "projects/forest/app.webp", alt: "The Gradio app on an Alberta patch: 2018 and 2025 imagery, the Hansen loss label, the model's prediction and a coloured overlay, with precision 0.922, recall 0.999 and F1 0.959", caption: "The Gradio app on one patch from Alberta. This patch was in the training set, so it shows how the app works, not how the model does on new places", section: "Where it stands" },
-    ],
+    cover: { src: "projects/forest/app.webp", alt: "The Gradio app on an Alberta patch: 2018 and 2025 imagery, the Hansen loss label, the model's prediction and a coloured overlay, with precision 0.922, recall 0.999 and F1 0.959", caption: "The Gradio app on one patch from Alberta. This patch was in the training set, so it shows how the app works, not how the model does on new places" },
     object: "forest",
   },
   {
@@ -607,8 +606,8 @@ export const projects: Project[] = [
       },
     ],
     stack: ["Python", "Ultralytics YOLO26", "ROS 2 Humble", "Orange Pi 5 Plus"],
+    cover: { src: "projects/rescue/real-world-cover.webp", video: "projects/rescue/real-world.mp4", alt: "The team's small test rover driving across a lab floor between cardboard boxes", caption: "The real world: the team's test rover driving between boxes" },
     media: [
-      { src: "projects/rescue/real-world.jpg", video: "projects/rescue/real-world.mp4", alt: "The team's small test rover driving across a lab floor between cardboard boxes", caption: "The real world: the team's test rover driving between boxes", section: "Where it stands" },
       { src: "projects/rescue/own-world.jpg", video: "projects/rescue/own-world.mp4", alt: "A laptop showing a 3D map of the room, with walls and boxes as coloured blocks and the rover's position marked", caption: "Its own world: the room as the rover maps it, shown on a laptop", section: "Where it stands" },
     ],
     object: 'swimmer',
