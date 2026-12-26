@@ -701,13 +701,32 @@ export const swarmPlay: Play = (svg, PW) => {
   const stubs = 'M 58 58 L 58 0 M 132 92 L 156 92 M 248 46 L 248 22 M 84 168 L 84 196 M 122 246 L 96 246 M 160 330 L 186 330 M 272 300 L 296 300 M 222 124 L 196 124';
   const bore = el('g', { opacity: 0.2 }, room);
   el('path', { d: stubs, fill: 'none', 'stroke-width': 26 }, bore);
-  const paths = loops.map((L) => { const d = rounded(L.pts, 16); el('path', { d, fill: 'none', 'stroke-width': 26 }, bore); return d; });
-  // measure each loop once (a hidden path), then sample positions along it
-  const probe = el('path', { d: '', fill: 'none', stroke: 'none' }, svg);
-  const tracks = paths.map((d) => { probe.setAttribute('d', d); const len = (probe as SVGPathElement).getTotalLength();
-    const N = 400; const pts = Array.from({ length: N + 1 }, (_, k) => { const q = (probe as SVGPathElement).getPointAtLength((k / N) * len); return [q.x, q.y] as [number, number]; });
-    return { len, pts }; });
-  probe.remove();
+  loops.forEach((L) => el('path', { d: rounded(L.pts, 16), fill: 'none', 'stroke-width': 26 }, bore));
+  // sample positions evenly along each loop, worked out here rather than asked
+  // of the browser point by point (that took a noticeable moment on click)
+  const tracks = loops.map((L) => {
+    const r = 16, n = L.pts.length, poly: [number, number][] = [];
+    for (let i = 0; i < n; i++) {
+      const p0 = L.pts[(i + n - 1) % n], p1 = L.pts[i], p2 = L.pts[(i + 1) % n];
+      const a = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), b = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+      const ra = Math.min(r, a / 2) / a, rb = Math.min(r, b / 2) / b;
+      const s0: [number, number] = [p1[0] + (p0[0] - p1[0]) * ra, p1[1] + (p0[1] - p1[1]) * ra];
+      const s1: [number, number] = [p1[0] + (p2[0] - p1[0]) * rb, p1[1] + (p2[1] - p1[1]) * rb];
+      // the same rounded corner as the drawn pipe: a quadratic curve s0 -> p1 -> s1
+      for (let k = 0; k <= 12; k++) { const t = k / 12, m = 1 - t; poly.push([m * m * s0[0] + 2 * m * t * p1[0] + t * t * s1[0], m * m * s0[1] + 2 * m * t * p1[1] + t * t * s1[1]]); }
+    }
+    poly.push(poly[0]);
+    const cum = [0];
+    for (let i = 1; i < poly.length; i++) cum.push(cum[i - 1] + Math.hypot(poly[i][0] - poly[i - 1][0], poly[i][1] - poly[i - 1][1]));
+    const len = cum[cum.length - 1], N = 400, pts: [number, number][] = [];
+    for (let k = 0, j = 1; k <= N; k++) {
+      const d = (k / N) * len;
+      while (j < cum.length - 1 && cum[j] < d) j++;
+      const w = (d - cum[j - 1]) / ((cum[j] - cum[j - 1]) || 1);
+      pts.push([lerp(poly[j - 1][0], poly[j][0], w), lerp(poly[j - 1][1], poly[j][1], w)]);
+    }
+    return { len, pts };
+  });
   const at = (tr: { pts: [number, number][] }, u: number): [number, number] => {
     const f = (((u % 1) + 1) % 1) * (tr.pts.length - 1), i = Math.floor(f), w = f - i;
     const a = tr.pts[i], b = tr.pts[Math.min(i + 1, tr.pts.length - 1)];
