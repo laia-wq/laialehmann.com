@@ -10,7 +10,7 @@ import { Panel, projectBody } from './ui/panel';
 import { Pages } from './ui/pages';
 import { drawSignature, rewriteSignature } from './ui/signature';
 import { RoomView } from './ui/room';
-import { WindowView, zoomAt, loadZoomIndex, quadsFor, type WindowSpec } from './ui/windowview';
+import { WindowView, WINDOWS, zoomAt, loadZoomIndex, quadsFor, type WindowSpec } from './ui/windowview';
 
 type Mode = 'scene' | '2d';
 
@@ -162,7 +162,7 @@ async function bootScene() {
   const invite = app.querySelector('.invite') as HTMLElement;
   const known = () => { try { return localStorage.getItem('looked-in') === '1'; } catch { return false; } };
   if (known()) invite.classList.add('is-known');
-  let beckoning = !known();
+  const visited = new Set<string>((() => { try { return JSON.parse(localStorage.getItem('visited-windows') || '[]') as string[]; } catch { return []; } })());
   let resync = () => {};     // set once the street exists
   // scrolling down: the street's labels fade, and the street stops drawing once it's covered
   const cue = app.querySelector('.scroll-cue') as HTMLElement;
@@ -211,7 +211,7 @@ async function bootScene() {
     const z = uv ? zoomAt(uv[0], uv[1]) : null;
     if (z === pointed) return;
     pointed = z;
-    if (z) { beckoning = false; WindowView.prefetch(z.id); label.textContent = z.label; label.classList.add('is-on'); }
+    if (z) { WindowView.prefetch(z.id); label.textContent = z.label; label.classList.add('is-on'); }
     else label.classList.remove('is-on');      // only while over a window you can open
     stage.style.cursor = z ? 'pointer' : '';
   });
@@ -220,7 +220,10 @@ async function bootScene() {
     label.classList.remove('is-on');
     try { localStorage.setItem('looked-in', '1'); } catch { /* private mode */ }
     invite.classList.add('is-known');
-    beckoning = false;
+    // this window has been looked into: it stops pulsing
+    visited.add(win.id);
+    try { localStorage.setItem('visited-windows', JSON.stringify([...visited])); } catch { /* private mode */ }
+    scene.setCallOff([...visited].flatMap((id) => quadsFor(id)));
     app.classList.add('is-looking');
     syncPaused();
     const canvas = stage.querySelector('.canal-canvas') as HTMLElement;
@@ -269,16 +272,16 @@ async function bootScene() {
     live.textContent = on ? 'Lights on.' : 'Lights off.';
   });
   await scene.ready;
-  // the yellow windows pulse a few times once the lights are on, and again every
-  // few seconds, until the visitor points at one (or has looked in before)
-  const beckon = (n: number) => {
-    if (!beckoning || n > 4) return;
-    if (!scene.paused && !document.hidden && scrollY < innerHeight * 0.5) scene.beckon();
-    setTimeout(() => beckon(n + 1), 9000);
+  // the yellow windows not looked into yet pulse every few seconds while the street is in view
+  const beckon = () => {
+    const allIds = [...new Set(WINDOWS.map((w) => w.id))].filter((id) => quadsFor(id).length);
+    if (allIds.some((id) => !visited.has(id)) && !scene.paused && !document.hidden && scrollY < innerHeight * 0.5) scene.beckon();
+    setTimeout(beckon, 8000);
   };
-  setTimeout(() => beckon(0), (scene.introLeft + 0.8) * 1000);
+  setTimeout(beckon, (scene.introLeft + 0.8) * 1000);
   // the boat's glass isn't in the rendered glass mask, so its window shapes are always added
-  scene.setHighlights((await zoomQuads).flat(), quadsFor('firsts'));
+  await scene.setHighlights((await zoomQuads).flat(), quadsFor('firsts'));
+  scene.setCallOff([...visited].flatMap((id) => quadsFor(id)));
   if (new URLSearchParams(location.search).has('debug')) (window as unknown as { __scene: unknown }).__scene = scene;
 }
 

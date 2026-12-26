@@ -137,18 +137,20 @@ void main() {
     float breathe = 0.85 + 0.15 * sin(uTime * 1.3);
     c.rgb = mix(c.rgb, vec3(1.0, 0.86, 0.38) * (0.55 + 0.75 * lum), wz * 0.8 * breathe);
     // the beckon: a few bright pulses so a first-time visitor sees which windows open
-    c.rgb = mix(c.rgb, vec3(1.0, 0.88, 0.5) * 1.35, zm * k * uCall * 0.75);
   }
+  // the beckon pulses only the project windows not looked into yet (the mask's alpha)
+  float cm = texture2D(uLightW, uv).a;
+  if (uCall > 0.002 && cm > 0.0) c.rgb = mix(c.rgb, vec3(1.0, 0.88, 0.5) * 1.5, cm * k * uCall * 0.95);
   // ...and a warm halo spills around them while it pulses (only sampled then)
   if (uCall > 0.002) {
     float g = 0.0;
     for (int i = 0; i < 12; i++) {
       float an = float(i) * 0.5236;
       vec2 d = vec2(cos(an), sin(an)) * uImgPx;
-      g += texture2D(uLightW, uv + d * 10.0).b + texture2D(uLightW, uv + d * 22.0).b * 0.6;
+      g += texture2D(uLightW, uv + d * 12.0).a + texture2D(uLightW, uv + d * 28.0).a * 0.6;
     }
     g = clamp(g / 12.0, 0.0, 1.0) * (1.0 - zm);
-    c.rgb += vec3(1.0, 0.74, 0.3) * g * k * uCall * 0.6;
+    c.rgb += vec3(1.0, 0.74, 0.3) * g * k * uCall * 1.15;
   }
 
   // Chimney smoke. Each plume is noise carried up the column, so it billows
@@ -420,6 +422,31 @@ export class CanalScene {
   }
 
   private lw: { data: Uint8Array; w: number; h: number } | null = null;
+  private zmBase: Uint8Array | null = null;
+  private callOff: [number, number][][] = [];
+  /** Stop the beckon on these windows (quads in image uv): the ones already looked into. */
+  setCallOff(quads: [number, number][][]) {
+    this.callOff = quads;
+    if (!this.gl || !this.lw || !this.zmBase) return;
+    this.fillCallMask();
+    this.gl.activeTexture(this.gl.TEXTURE7);
+    this.gl.texSubImage2D(this.gl.TEXTURE_2D, 0, 0, 0, this.lw.w, this.lw.h, this.gl.RGBA, this.gl.UNSIGNED_BYTE, this.lw.data);
+  }
+  /** alpha of the light-weight map = the project glass, minus the windows looked into */
+  private fillCallMask() {
+    const lw = this.lw, base = this.zmBase;
+    if (!lw || !base) return;
+    const c = document.createElement('canvas'); c.width = lw.w; c.height = lw.h;
+    const x = c.getContext('2d', { willReadFrequently: true })!;
+    x.fillStyle = x.strokeStyle = '#fff'; x.lineWidth = 6; x.lineJoin = 'round';
+    for (const q of this.callOff) {
+      x.beginPath();
+      q.forEach(([u, v], i) => (i ? x.lineTo(u * lw.w, v * lw.h) : x.moveTo(u * lw.w, v * lw.h)));
+      x.closePath(); x.fill(); x.stroke();
+    }
+    const off = x.getImageData(0, 0, lw.w, lw.h).data;
+    for (let i = 0; i < lw.w * lw.h; i++) lw.data[i * 4 + 3] = off[i * 4 + 3] > 0 ? 0 : base[i];
+  }
   /** Mark the windows that open a project (quads in image uv): they get a
    *  slightly different hue. Drawn into the light-weight map's spare channel. */
   async setHighlights(quads: [number, number][][], always: [number, number][][] = []) {
@@ -441,7 +468,9 @@ export class CanalScene {
       }
     }
     const m = x.getImageData(0, 0, lw.w, lw.h).data;
-    for (let i = 0; i < lw.w * lw.h; i++) lw.data[i * 4 + 2] = m[i * 4 + 3];
+    this.zmBase = new Uint8Array(lw.w * lw.h);
+    for (let i = 0; i < lw.w * lw.h; i++) { lw.data[i * 4 + 2] = m[i * 4 + 3]; this.zmBase[i] = m[i * 4 + 3]; }
+    this.fillCallMask();
     gl.activeTexture(gl.TEXTURE7);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, lw.w, lw.h, gl.RGBA, gl.UNSIGNED_BYTE, lw.data);
     if (!this.motion) this.draw();
@@ -461,8 +490,9 @@ export class CanalScene {
     this.events.onLayout?.({ left: (w - cw) / 2, top: (h - ch) / 2, width: cw, height: ch });
     if (!this.fallback) {
       // sharp on retina, but never more than ~2.1M pixels of shader work a frame
-      let dpr = Math.min(window.devicePixelRatio || 1, 1.75, this.img.naturalWidth / cw);
-      dpr = Math.min(dpr, Math.sqrt(2.1e6 / (cw * ch)));
+      // as sharp as the screen (up to 2x and ~5M pixels); steps down if frames run slow
+      let dpr = Math.min(window.devicePixelRatio || 1, 2, this.img.naturalWidth / cw);
+      dpr = Math.max(1, Math.min(dpr, Math.sqrt(5e6 / (cw * ch))) * this.quality);
       this.canvas.width = Math.round(cw * dpr);
       this.canvas.height = Math.round(ch * dpr);
       this.gl?.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -559,10 +589,24 @@ export class CanalScene {
   /** set while a close-up covers the street, so it stops drawing underneath */
   paused = false;
 
+  private quality = 1;
+  private frames: number[] = [];
+  private lastFrame = 0;
   private loop = () => {
     this.raf = requestAnimationFrame(this.loop);
-    if (document.hidden || this.paused || (!this.motion && !this.intro && !this.lightsOff)) return;
+    if (document.hidden || this.paused || (!this.motion && !this.intro && !this.lightsOff)) { this.lastFrame = 0; return; }
     this.draw();
+    // a slow machine: draw at a lower resolution rather than stutter
+    const t = performance.now();
+    if (this.lastFrame && t - this.lastFrame < 250) {
+      this.frames.push(t - this.lastFrame);
+      if (this.frames.length >= 90) {
+        const avg = this.frames.reduce((a, b) => a + b, 0) / this.frames.length;
+        this.frames = [];
+        if (avg > 24 && this.quality > 0.5) { this.quality *= 0.8; this.resize(); }
+      }
+    }
+    this.lastFrame = t;
   };
 
   private owl: OwlEyes | null = null;
