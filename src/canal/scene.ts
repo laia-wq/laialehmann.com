@@ -56,7 +56,7 @@ void main() {
   float c = along * uScale;                 // centre of this pixel, in source texels
   vec4 acc = vec4(0.0); float ws = 0.0;
   float n = dot(uSrcSize, uDir), m = dot(uSrcSize, uDir.yx);
-  for (int k = -26; k <= 26; k++) {
+  for (int k = -10; k <= 10; k++) {   // covers shrinking up to ~3.3x
     float p = floor(c) + 0.5 + float(k);
     float w = lz((p - c) / uScale);
     if (w == 0.0 || p < 0.0 || p > n) continue;
@@ -554,6 +554,8 @@ export class CanalScene {
     if (!this.motion) this.draw();
   }
 
+  /** re-fit to the stage now (not on the next resize callback) */
+  relayout() { this.resize(); }
   private resize() {
     const w = this.container.clientWidth, h = this.container.clientHeight;
     if (!w || !h || !this.img) return;

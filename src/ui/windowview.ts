@@ -224,6 +224,12 @@ export class WindowView {
     this.stage.style.transition = 'none';
     if (this.motion && n > 1) {
       await this.run(0, 1, 2300);
+      // a busy moment can leave the canvas a frame or two short of the end (it
+      // shows the nearest frame that's decoded): land on the true last frame
+      // before the sharp still fades in, so the swap doesn't jump
+      await loaded;
+      await this.want(this.frames.length - 1, 1);
+      this.at(1);
     } else {
       await loaded;
       this.at(1);

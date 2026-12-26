@@ -398,6 +398,8 @@ html[data-phase='world'] .world-tools { opacity: 1; pointer-events: auto; }
 /* ------------------------------------------------------------ canal scene */
 html[data-mode='scene'], html[data-mode='scene'] body { background: #0b0b10; }
 html[data-mode='scene'] body { overflow-x: hidden; }
+/* keep the scrollbar's space while locked, so nothing shifts sideways */
+html { scrollbar-gutter: stable; }
 html.is-locked { overflow: hidden; }
 .canal-stage {
   position: fixed; inset: 0;

@@ -226,6 +226,9 @@ async function bootScene() {
     scene.setCallOff([...visited].flatMap((id) => quadsFor(id)));
     app.classList.add('is-looking');
     syncPaused();
+    // locking the page can change its width (a Windows scrollbar disappears):
+    // let the street settle before the zoom measures where it is
+    scene.relayout();
     const canvas = stage.querySelector('.canal-canvas') as HTMLElement;
     windowView.open(win, canvas.getBoundingClientRect()).catch(() => { app.classList.remove('is-looking'); windowView.close(); location.hash = '#projects'; });
     live.textContent = win.panes.length > 1 ? `${win.label}. Pick a window.` : `Looking in at ${win.label}.`;
