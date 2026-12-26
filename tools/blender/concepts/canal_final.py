@@ -2983,16 +2983,13 @@ def chimney(style, x, y, z, h, wall):
         box('ch_slab', (x, y, top + 0.16), (0.38, 0.34, 0.04), stone, bevel=0.008)
         for dx in (-0.16, 0.16): VENTS.append((Vector((x + dx, y, top + 0.1)), 0.05, 'hood'))
         return Vector((x, y, top + 0.12))
-    if style == 'flue':            # tin stovepipe through a flashing collar, a conical rain cap, guy wires
+    if style == 'flue':            # tin stovepipe through a flashing collar, a conical rain cap
         box('ch_stack', (x, y, z + 0.14), (0.24, 0.24, 0.28), wall, bevel=0.01)
         box('ch_band', (x, y, z + 0.29), (0.28, 0.28, 0.04), wall, bevel=0.005)
         cyl('ch_collar', (x, y, z + 0.33), 0.08, 0.05, zinc, verts=16, r2=0.06)
         cyl('chimney', (x, y, z + h / 2), 0.055, h, zinc, verts=16)
         for f in (0.3, 0.62): cyl('ch_joint', (x, y, z + h * f), 0.06, 0.02, rust_, verts=16)
         cyl('ch_cap', (x, y, top + 0.1), 0.13, 0.07, zinc, verts=16, r2=0.01)
-        for a in (0.0, 2.1, 4.2):
-            limb(Vector((x + 0.05 * math.cos(a), y + 0.05 * math.sin(a), top - 0.1)),
-                 Vector((x + 0.45 * math.cos(a), y + 0.45 * math.sin(a), z + 0.01)), 0.0025, iron)
         VENTS.append((Vector((x, y, top + 0.08)), 0.05, 'flue'))
         return Vector((x, y, top + 0.06))
     if style == 'cowl':            # short brick stack with a turning metal cowl
