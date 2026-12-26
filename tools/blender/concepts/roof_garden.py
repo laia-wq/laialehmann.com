@@ -9,7 +9,7 @@ but looked after: warm light in the glass, tea on the crate, a book left open.
 """
 import math, random
 import bpy
-from mathutils import Vector, Matrix
+from mathutils import Euler, Vector, Matrix
 from kit import solid, varied, wood, box, cyl, sphere, link
 from canal_extras import limb
 
@@ -504,8 +504,8 @@ def veg_bed(x0, x1, y0, y1, F, M):
         lettuce((cx - 0.11, y0 + 0.09 + i * (L - 0.18) / 5, top), 0.075 + RG.uniform(-0.008, 0.008), M)
     stem = solid('rg_chard_stem', (0.7, 0.12, 0.1), 0.5)
     chard = varied('rg_chard', (0.12, 0.24, 0.09), 0.12, 0.55)
-    for i in range(4):   # chard down the other
-        c = Vector((cx + 0.09, y0 + 0.12 + i * (L - 0.4) / 3, top))
+    for i in range(3):   # chard down the other
+        c = Vector((cx + 0.09, y0 + 0.12 + i * (L - 0.4) / 2, top))
         for k in range(8):
             a = k / 6 * 2 * math.pi + i
             tip = c + Vector((math.cos(a) * 0.06, math.sin(a) * 0.06, 0.12 + RG.uniform(0, 0.04)))
@@ -527,21 +527,151 @@ def veg_bed(x0, x1, y0, y1, F, M):
     box('rg_label_board', (cx - 0.15, y0 + 0.035, top + 0.12), (0.06, 0.006, 0.035), solid('rg_label_paint', (0.85, 0.82, 0.7), 0.8), bevel=0.002)
 
 
+
+# --- cats -------------------------------------------------------------------
+# Each cat is one smooth body: overlapping ellipsoids in one mesh, voxel-remeshed
+# and smoothed so the haunch flows into the back, the chest into the neck. Built
+# in "cat units" (ear tips at about 0.8) facing +x, then scaled and turned.
+
+def _ellipsoids(bm, parts, T):
+    import bmesh
+    for (c, size, rot) in parts:
+        m = T @ Matrix.Translation(c) @ Euler(rot).to_matrix().to_4x4() @ Matrix.Diagonal((size[0], size[1], size[2], 1))
+        bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=12, radius=1.0, matrix=m)
+
+
+def fur(name, base, stripe=None, stripe_scale=60, sheen=0.6, rough=0.75):
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    nt = m.node_tree; b = nt.nodes['Principled BSDF']
+    b.inputs['Roughness'].default_value = rough
+    b.inputs['Sheen Weight'].default_value = sheen; b.inputs['Sheen Roughness'].default_value = 0.4
+    b.inputs['Sheen Tint'].default_value = (*[min(1, c * 1.6 + 0.15) for c in base], 1)
+    if stripe is None:
+        b.inputs['Base Color'].default_value = (*base, 1)
+    else:   # tabby: soft distorted bands across the body, broken up by noise
+        tc = nt.nodes.new('ShaderNodeTexCoord'); wv = nt.nodes.new('ShaderNodeTexWave')
+        wv.wave_type = 'BANDS'; wv.bands_direction = 'X'; wv.inputs['Scale'].default_value = stripe_scale
+        wv.inputs['Distortion'].default_value = 9; wv.inputs['Detail'].default_value = 4; wv.inputs['Detail Scale'].default_value = 2.5
+        nt.links.new(tc.outputs['Object'], wv.inputs['Vector'])
+        ramp = nt.nodes.new('ShaderNodeValToRGB')
+        ramp.color_ramp.elements[0].position = 0.15; ramp.color_ramp.elements[0].color = (*stripe, 1)
+        ramp.color_ramp.elements[1].position = 0.6; ramp.color_ramp.elements[1].color = (*base, 1)
+        nt.links.new(wv.outputs['Fac'], ramp.inputs['Fac']); nt.links.new(ramp.outputs['Color'], b.inputs['Base Color'])
+    return m
+
+
+def cat(name, pos, yaw, s, coat, bib=None, head_turn=0.0, head_tilt=0.0, tail_side=1, lean=0.0, white=None, tip=False, socks=False):
+    """A cat sitting upright, looking out. pos: on the roof (z = surface).
+    coat/bib: materials for the body and for a white chest and paws."""
+    import bmesh
+    T = Matrix.Translation(Vector(pos)) @ Matrix.Rotation(yaw, 4, 'Z') @ Matrix.Diagonal((s, s, s, 1))
+    ts = tail_side
+    # the head sits on the neck, turned and tilted a little: it has its own frame
+    H = Matrix.Translation((0.11, 0, 0.6)) @ Matrix.Rotation(head_turn, 4, 'Z') @ Matrix.Rotation(head_tilt, 4, 'X')
+    body = [
+        ((-0.08, 0, 0.11), (0.16, 0.145, 0.11), (0, 0, 0)),          # haunches, the broad base it sits on
+        ((-0.1, 0.075, 0.09), (0.12, 0.06, 0.09), (0, 0, 0.2)),     # each thigh folded along the side
+        ((-0.1, -0.075, 0.09), (0.12, 0.06, 0.09), (0, 0, -0.2)),
+        ((0.0, 0, 0.26), (0.1, 0.115, 0.25), (0, 0.42 + lean, 0)),  # the back: one straight slope from the haunch up to the neck
+        ((0.075, 0, 0.38), (0.085, 0.09, 0.12), (0, 0.2, 0)),     # chest
+        ((0.09, 0, 0.5), (0.065, 0.07, 0.08), (0, 0.4, 0)),     # neck into the head
+        ((0.11, 0.045, 0.18), (0.028, 0.028, 0.17), (0, -0.06, 0)),   # front legs, straight down
+        ((0.11, -0.045, 0.18), (0.028, 0.028, 0.17), (0, -0.06, 0)),
+        ((0.02, 0.1, 0.025), (0.08, 0.04, 0.025), (0, 0, 0.15)),  # back feet, flat beside the haunch
+        ((0.02, -0.1, 0.025), (0.08, 0.04, 0.025), (0, 0, -0.15)),
+    ]
+    head = [
+        ((0, 0, 0), (0.1, 0.105, 0.09), (0, 0, 0)),               # skull
+        ((0.02, 0.05, -0.025), (0.06, 0.05, 0.05), (0, 0, 0)),    # cheeks
+        ((0.02, -0.05, -0.025), (0.06, 0.05, 0.05), (0, 0, 0)),
+        ((0.085, 0, -0.03), (0.04, 0.045, 0.035), (0, 0, 0)),     # muzzle
+        ((0.075, 0, -0.06), (0.025, 0.03, 0.02), (0, 0, 0)),      # chin
+    ]
+    # the tail comes out low at the back and wraps round the front feet
+    tail = []
+    pts = []
+    for k in range(18):
+        t = k / 17
+        ang = math.pi * (1.0 - 0.95 * t)   # from behind, round the outside of the haunch, to the front paws
+        pts.append(Vector((-0.07 + 0.25 * math.cos(ang), ts * (0.195 * math.sin(ang) + 0.02 * t), 0.03 + 0.025 * (1 - t) ** 2)))
+    for k, q in enumerate(pts):
+        rr = 0.034 - 0.012 * k / 17
+        tail.append((q, (rr, rr, rr), (0, 0, 0)))
+    # the body is built in cat units and placed by its object transform, so the
+    # fur's stripes follow the cat, not the world
+    I = Matrix.Identity(4)
+    bm = bmesh.new()
+    _ellipsoids(bm, body + tail, I)
+    _ellipsoids(bm, head, H)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    o = link(bpy.data.objects.new(name, me)); o.data.materials.append(coat); o.matrix_world = T
+    rm = o.modifiers.new('rm', 'REMESH'); rm.mode = 'VOXEL'; rm.voxel_size = 0.014; rm.use_smooth_shade = True
+    sm = o.modifiers.new('sm', 'SMOOTH'); sm.factor = 0.8; sm.iterations = 6
+    # ears: thin rounded triangles on top of the head, turned a little outward
+    for sg in (-1, 1):
+        E = T @ H @ Matrix.Translation((-0.005, sg * 0.058, 0.07)) @ Matrix.Rotation(sg * -0.25, 4, 'X') @ Matrix.Rotation(sg * 0.35, 4, 'Z')
+        w, d, h = 0.05, 0.016, 0.075
+        v = [(-w * 0.7, -w, 0), (w * 0.5, -w, 0), (0.0, 0, 0), (-w * 0.7, w, 0), (w * 0.5, w, 0), (0, 0, h)]
+        verts = [E @ Vector(p) for p in ((-0.03, -0.035, -0.01), (0.03, -0.035, -0.01), (0.0, -0.002, -0.01), (-0.03, 0.035, -0.01), (0.03, 0.035, -0.01))]
+        apex = E @ Vector((-0.004, 0, h))
+        # a squat pyramid on a pentagon base: wide at the root, a soft point
+        base = [E @ Vector((0.03 * math.cos(a), 0.038 * math.sin(a), -0.01)) for a in [k / 6 * 2 * math.pi for k in range(6)]]
+        me2 = bpy.data.meshes.new(name + '_ear')
+        me2.from_pydata([tuple(p) for p in base] + [tuple(apex)], [], [(i, (i + 1) % 6, 6) for i in range(6)] + [tuple(range(5, -1, -1))])
+        me2.update()
+        for f in me2.polygons: f.use_smooth = True
+        eo = link(bpy.data.objects.new(name + '_ear', me2)); eo.data.materials.append(coat)
+        # the pale inside of the ear, facing forward
+        inner = [E @ Vector((0.012, sg * 0.0, -0.005)) + (E.to_3x3() @ Vector((0, sg * 0.022 * math.cos(a), 0.0))) for a in (0,)]
+        _tri(name + '_ear_in', [E @ Vector((0.016, -0.022, 0.0)), E @ Vector((0.016, 0.022, 0.0)), E @ Vector((0.006, 0, h * 0.8))], solid('cat_ear_in', (0.55, 0.34, 0.3), 0.8))
+    # eyes: dark, glossy, with the bulbs caught in them; a nose
+    eye = solid('cat_eye', (0.25, 0.3, 0.08), 0.08, emit=(0.5, 0.45, 0.1), strength=0.6)
+    for sg in (-1, 1):
+        sphere(name + '_eye', T @ H @ Vector((0.085, sg * 0.038, 0.01)), 0.017 * s, eye, 10, (0.6, 1, 0.75))
+    sphere(name + '_nose', T @ H @ Vector((0.123, 0, -0.022)), 0.011 * s, solid('cat_nose', (0.35, 0.18, 0.16), 0.5), 8, (0.7, 1.2, 0.8))
+    if white is not None and (tip or socks):
+        bm = bmesh.new(); parts = []
+        if tip:   # the last bit of the tail dipped in white
+            for k, q in enumerate(pts[-3:]):
+                rr = (0.034 - 0.012 * (15 + k) / 17) * 1.12
+                parts.append((q, (rr, rr, rr), (0, 0, 0)))
+        if socks:   # white front paws
+            for sg in (-1, 1): parts.append(((0.13, sg * 0.045, 0.022), (0.036, 0.031, 0.024), (0, 0, 0)))
+        _ellipsoids(bm, parts, T)
+        me4 = bpy.data.meshes.new(name + '_white'); bm.to_mesh(me4); bm.free()
+        for f in me4.polygons: f.use_smooth = True
+        link(bpy.data.objects.new(name + '_white', me4)).data.materials.append(white)
+    if bib is not None:   # white chest and paws, sunk into the body so only the front shows
+        bm = bmesh.new()
+        _ellipsoids(bm, [((0.095, 0, 0.42), (0.05, 0.06, 0.085), (0, 0.25, 0)), ((0.13, 0.045, 0.02), (0.035, 0.03, 0.02), (0, 0, 0)),
+                         ((0.13, -0.045, 0.02), (0.035, 0.03, 0.02), (0, 0, 0))], T)
+        _ellipsoids(bm, [((0.075, 0, -0.05), (0.04, 0.045, 0.03), (0, 0, 0))], T @ H)
+        me3 = bpy.data.meshes.new(name + '_bib'); bm.to_mesh(me3); bm.free()
+        for f in me3.polygons: f.use_smooth = True
+        link(bpy.data.objects.new(name + '_bib', me3)).data.materials.append(bib)
+
+
+def three_cats(F):
+    """Three cats in a row near the front edge, all looking the same way out
+    over the canal, the third sitting a little apart."""
+    ginger = fur('cat_ginger', (0.72, 0.36, 0.12), stripe=(0.5, 0.22, 0.07), stripe_scale=9)
+    black = fur('cat_black', (0.035, 0.032, 0.034), sheen=0.8, rough=0.78)   # soft, not shiny
+    grey = fur('cat_grey', (0.34, 0.34, 0.36), stripe=(0.22, 0.22, 0.24), stripe_scale=11)
+    white = fur('cat_white', (0.86, 0.84, 0.8), sheen=0.5)
+    look = -1.92   # out past the canal, a little to the left of the camera
+    # three black cats: one with a white front and paws, one all black, one with a white tail tip and socks
+    cat('catA', (0.1, 2.44, F), look, 0.26, black, bib=white, tail_side=1)
+    cat('catB', (0.38, 2.4, F), look + 0.1, 0.22, black, head_turn=-0.12, tail_side=-1)
+    cat('catC', (0.78, 2.46, F), look + 0.2, 0.235, black, white=white, tip=True, socks=True, head_tilt=0.12, tail_side=1, lean=0.05)
+
 def build(G, F, pigeon):
     """F: the roof's top surface. pigeon: the street's pigeon maker.
     Four things, each done properly, tied together by the bulbs: the
     glasshouse, the vegetable bed, the rain barrel, and a chair to sit in."""
     M = _mats()
-    # the roof itself: old tar-felt sheets, patched, with their seams showing
-    felt = [varied('rg_felt%d' % k, c, 0.1, 0.92, bump=0.2) for k, c in enumerate(((0.2, 0.19, 0.18), (0.23, 0.22, 0.2), (0.18, 0.17, 0.17)))]
-    for k in range(7):
-        x = -0.93 + (k + 0.5) * 3.06 / 7
-        box('rg_felt', (x, 3.15, F + 0.003), (3.06 / 7 + 0.012, 1.76, 0.006), felt[k % 3], bevel=0.001)
-    for (x, y, w, d) in ((0.2, 2.6, 0.3, 0.22), (1.5, 3.55, 0.25, 0.3), (-0.2, 3.8, 0.35, 0.2)):
-        box('rg_felt_patch', (x, y, F + 0.007), (w, d, 0.004), varied('rg_felt_patch', (0.14, 0.13, 0.13), 0.08, 0.85), bevel=0.001)
     ridge_bird, ridge_w, ridge_e = glasshouse(Vector((0.62, 3.7)), F, M)
     rain_barrel((1.3, 3.32), F, M)
-    veg_bed(-0.9, -0.42, 2.5, 3.45, F, M)
+    veg_bed(-0.92, -0.48, 2.4, 3.08, F, M)   # stops short of the flue's stack and its guy wire
     # a chair and a crate to put the tea on, on a few pallet boards
     Fd = deck(1.1, 2.0, 2.5, 3.22, F, M)
     armchair((1.72, 3.0), Fd, -0.75, M)   # facing the crate and the street
@@ -557,3 +687,4 @@ def build(G, F, pigeon):
     bulb_string(tR, ridge_e, 0.09, M)
     bulb_string(tL, ridge_w, 0.12, M)
     pigeon(ridge_bird.x, ridge_bird.y, ridge_bird.z - 0.01, -1.4)
+    three_cats(F)

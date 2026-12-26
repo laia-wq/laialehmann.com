@@ -3031,7 +3031,8 @@ def chimney(style, x, y, z, h, wall):
 
 
 for style, (x, y, z, h), wall in zip(('corbel', 'hood', 'flue', 'cowl', 'rendered', 'oven'),
-                               ((-4.1, 3.4, topA + 0.6, 1.2), (-2.9, 1.8, topA + 0.5, 1.0), (-0.4, 3.6, topB + 0.1, 0.8), (1.5, 3.7, topB + 0.1, 0.7),
+                               ((-4.1, 3.4, topA + 0.6, 1.2), (-2.9, 1.8, topA + 0.5, 1.0), (-0.4, 3.6, topB + 0.1, 0.8), (1.86, 3.74, topB + 0.1, 0.7),   # cowl: moved to the corner, clear of the glasshouse
+                               
                                 (4.3, 3.2, topC + 0.4, 0.9), (-4.2, -0.6, topD + 0.3, 0.8)),
                                (oldbrick, oldbrick, plaster_g, plaster_g, plaster_o, oldbrick2)):
     sp = chimney(style, x, y, z, h, wall)
