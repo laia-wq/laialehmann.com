@@ -165,6 +165,9 @@ async function bootScene() {
   let beckoning = !known();
   let resync = () => {};     // set once the street exists
   // scrolling down: the street's labels fade, and the street stops drawing once it's covered
+  const cue = app.querySelector('.scroll-cue') as HTMLElement;
+  let cueGone = (() => { try { return localStorage.getItem('scrolled-down') === '1'; } catch { return false; } })();
+  if (cueGone) cue.classList.add('is-gone');
   let streetHidden = false;
   const onScroll = () => {
     const y = scrollY, vh = innerHeight;
@@ -174,6 +177,8 @@ async function bootScene() {
     app.style.setProperty('--dim', (Math.min(1, y / (vh * 0.85)) * 0.86).toFixed(3));
     gallery.drift();
     app.classList.toggle('is-scrolled', sc > 0.6);
+    // the scroll hint is only needed until someone has scrolled once
+    if (y > vh * 0.25 && !cueGone) { cueGone = true; cue.classList.add('is-gone'); try { localStorage.setItem('scrolled-down', '1'); } catch { /* private mode */ } }
     const hid = y > vh * 0.97;
     if (hid !== streetHidden) { streetHidden = hid; resync(); }
   };

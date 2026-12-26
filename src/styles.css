@@ -563,7 +563,8 @@ html[data-mode='scene'] .panel { z-index: 8; }
 @keyframes cue-bob { 50% { transform: translateY(3px); } }
 .invite.is-known .invite-line { display: none; }
 .is-scrolled .invite, .is-scrolled .scroll-cue { pointer-events: none; }
-.is-scrolled .scroll-cue { visibility: hidden; }
+.scroll-cue { transition: opacity 0.4s ease; }
+.scroll-cue.is-gone { opacity: 0; visibility: hidden; transition: opacity 0.4s ease, visibility 0s 0.4s; }
 @media (prefers-reduced-motion: reduce) { .call-dot, .scroll-cue span { animation: none; } }
 @media (max-width: 720px) {
   .invite-line { font-size: 11.5px; white-space: normal; }
