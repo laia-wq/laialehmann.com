@@ -650,7 +650,7 @@ def _face(name, TH, coat, sleepy=False):
     # eyes catch the bulbs; a sleepy cat's are two thin slits
     eye = solid('cat_eye', (0.25, 0.3, 0.08), 0.08, emit=(0.5, 0.45, 0.1), strength=0.6)
     bm = bmesh.new()
-    _ellipsoids(bm, [((0.085, sg * 0.038, 0.01), (0.0102, 0.017, 0.004 if sleepy else 0.0128), (0, 0, sg * -0.25 if sleepy else 0)) for sg in (-1, 1)], TH)
+    _ellipsoids(bm, [((0.085, sg * 0.038, 0.01), (0.0102, 0.017, 0.0075 if sleepy else 0.0128), (0, 0, sg * -0.25 if sleepy else 0)) for sg in (-1, 1)], TH)
     me = bpy.data.meshes.new(name + '_eyes'); bm.to_mesh(me); bm.free()
     for f in me.polygons: f.use_smooth = True
     link(bpy.data.objects.new(name + '_eyes', me)).data.materials.append(eye)
@@ -695,12 +695,21 @@ def cat_splayed(name, pos, yaw, s, coat, belly=None):
         _limb((-0.07, -0.18, 0.11), (-0.13, -0.25, 0.075), 0.03, 0.022),
         ((-0.145, -0.265, 0.07), (0.04, 0.027, 0.02), (0, 0.2, -0.7)),
     ]
-    # the tail laid out behind, a slow curl at the end
+    # the tail: long, along the floor behind it, then lifting up into a hook,
+    # the tip turned back as if it's just been flicked (it's awake, just lazy)
+    # straight up off the roof in one big sweep and curled right
+    # back over at the tip like a question mark
     pts = []
-    for k in range(16):
-        t = k / 15
-        pts.append(Vector((-0.3 - 0.36 * t, 0.03 - 0.1 * t * t + 0.06 * math.sin(t * 3.0) * t, 0.04 - 0.012 * t)))
-    tail = [(q, (0.032 - 0.01 * k / 15,) * 3, (0, 0, 0)) for k, q in enumerate(pts)]
+    A, B = Vector((-0.28, 0.03, 0.05)), Vector((-0.36, 0.01, 0.045))   # only the root of it rests on the roof
+    for k in range(3):
+        pts.append(A.lerp(B, k / 3))
+    R = 0.2; C = B + Vector((0, 0, R))
+    for k in range(31):
+        ph = 1.22 * math.pi * k / 30
+        r = R * (1 - 0.25 * k / 30)   # the curl tightens toward the tip
+        pts.append(C + Vector((-math.sin(ph) * r, -0.04 * k / 30, -math.cos(ph) * r + (R - r))))
+    n = len(pts) - 1
+    tail = [(q, (0.033 - 0.015 * k / n,) * 3, (0, 0, 0)) for k, q in enumerate(pts)]
     # head down on its cheek: its crown along the back (+y), face toward +x, tipped up a little to the sky
     H = Matrix.Translation((0.37, 0.0, 0.1)) @ Matrix.Rotation(-math.pi / 2 + 0.35, 4, 'X') @ Matrix.Rotation(-0.25, 4, 'Z')
     head = [
@@ -736,7 +745,7 @@ def three_cats(F):
     # three black cats: one with a white front and paws, one all black, one with a white tail tip and socks
     cat('catA', (0.1, 2.44, F), look, 0.26, black, bib=white, tail_side=1)
     # the middle one has given up watching and flopped out on its side, belly to the bulbs
-    cat_splayed('catB', (0.42, 2.52, F), -0.35, 0.22, black, belly=white)
+    cat_splayed('catB', (0.44, 2.53, F), -0.35, 0.27, black, belly=white)
     cat('catC', (0.84, 2.44, F), look + 0.2, 0.235, black, white=white, tip=True, socks=True, head_tilt=0.12, tail_side=1, lean=0.05)
 
 def build(G, F, pigeon):
