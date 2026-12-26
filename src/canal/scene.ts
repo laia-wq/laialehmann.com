@@ -42,10 +42,36 @@ attribute vec2 aPos;
 varying vec2 vUv;
 void main() { vUv = vec2(aPos.x * 0.5 + 0.5, 0.5 - aPos.y * 0.5); gl_Position = vec4(aPos, 0.0, 1.0); }`;
 
+/** One direction of a Lanczos-3 downscale (run twice: across, then down). */
+const RESAMPLE = `
+precision highp float;
+uniform sampler2D uSrc;
+uniform vec2 uSrcSize;   // source texture size in texels
+uniform vec2 uDir;       // (1,0) across, (0,1) down
+uniform float uScale;    // source texels per output pixel along uDir (>= 1)
+float lz(float x) { x = abs(x); if (x < 1e-4) return 1.0; if (x >= 3.0) return 0.0; float a = 3.14159265 * x; return 3.0 * sin(a) * sin(a / 3.0) / (a * a); }
+void main() {
+  float along = dot(gl_FragCoord.xy, uDir);
+  float other = dot(gl_FragCoord.xy, uDir.yx);
+  float c = along * uScale;                 // centre of this pixel, in source texels
+  vec4 acc = vec4(0.0); float ws = 0.0;
+  float n = dot(uSrcSize, uDir), m = dot(uSrcSize, uDir.yx);
+  for (int k = -26; k <= 26; k++) {
+    float p = floor(c) + 0.5 + float(k);
+    float w = lz((p - c) / uScale);
+    if (w == 0.0 || p < 0.0 || p > n) continue;
+    vec2 st = uDir * (p / n) + uDir.yx * (other / m);
+    acc += texture2D(uSrc, st) * w; ws += w;
+  }
+  gl_FragColor = clamp(acc / ws, 0.0, 1.0);
+}`;
+
 const FRAG = `
 precision highp float;
 varying vec2 vUv;
 uniform sampler2D uImg, uOff, uWater, uIds, uDelay, uOwl, uLightIdx, uLightW;
+uniform sampler2D uImgFit, uOffFit;  // the render pre-scaled to exactly the canvas size (uFit = 1)
+uniform float uFit;
 uniform vec3 uLightRow;       // idx map: rows used by the map, then the light table's row (v), and 1/width
 uniform vec4 uOwlBox;         // where the owl's crop sits (uv)
 uniform vec3 uOwlAB;          // frame A, frame B, blend A→B (frame 0 = eyes shut)
@@ -102,8 +128,10 @@ void main() {
   // only open water moves, and only ever borrows from open water: nothing
   // standing in it (walls, lamps, boats, lily pads) gets smeared
   off *= smoothstep(0.85, 1.0, w) * smoothstep(0.85, 1.0, texture2D(uWater, uv + off).r);
-  vec4 on = uCubic > 0.5 ? sharp(uImg, uv + off) : texture2D(uImg, uv + off);
-  vec4 dark = uCubic > 0.5 ? sharp(uOff, uv + off) : texture2D(uOff, uv + off);
+  vec4 on, dark;
+  if (uFit > 0.5) { on = texture2D(uImgFit, uv + off); dark = texture2D(uOffFit, uv + off); }
+  else if (uCubic > 0.5) { on = sharp(uImg, uv + off); dark = sharp(uOff, uv + off); }
+  else { on = texture2D(uImg, uv + off); dark = texture2D(uOff, uv + off); }
   on.rgb *= 1.0 + 0.04 * w * (n2 - 0.5) * uMotion;
 
   // Lights switching on: each window, lamp and sign fades up as a whole at
@@ -337,9 +365,27 @@ export class CanalScene {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return false;
     gl.useProgram(p);
     this.prog = p;
-    for (const n of ['uTime', 'uHover', 'uMotion', 'uOn', 'uIntroT', 'uLevel', 'uOwlAB', 'uView', 'uCall', 'uCubic']) this.u[n] = gl.getUniformLocation(p, n);
+    for (const n of ['uTime', 'uHover', 'uMotion', 'uOn', 'uIntroT', 'uLevel', 'uOwlAB', 'uView', 'uCall', 'uCubic', 'uFit']) this.u[n] = gl.getUniformLocation(p, n);
     gl.uniform4f(this.u.uView, 1, 1, 0, 0);
     gl.uniform1f(this.u.uCubic, 1);
+    gl.uniform1f(this.u.uFit, 0);
+    this.fitTex = null; this.fitSize = '';
+    gl.uniform1i(gl.getUniformLocation(p, 'uImgFit'), 8);
+    gl.uniform1i(gl.getUniformLocation(p, 'uOffFit'), 9);
+    this.canFit = (gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) as number) >= 12;
+    this.rs = null;
+    if (this.canFit) {
+      const rv = sh(gl.VERTEX_SHADER, VERT), rf = sh(gl.FRAGMENT_SHADER, RESAMPLE);
+      const rp = rv && rf ? gl.createProgram() : null;
+      if (rp && rv && rf) {
+        gl.attachShader(rp, rv); gl.attachShader(rp, rf);
+        gl.bindAttribLocation(rp, gl.getAttribLocation(p, 'aPos'), 'aPos');
+        gl.linkProgram(rp);
+        if (gl.getProgramParameter(rp, gl.LINK_STATUS)) this.rs = { p: rp };
+      }
+      gl.useProgram(p);
+      if (!this.rs) this.canFit = false;
+    }
     const buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
@@ -347,7 +393,8 @@ export class CanalScene {
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     const tex = (unit: number, im: HTMLImageElement, name: string, nearest = false) => {
-      const t = gl.createTexture();
+      const t = gl.createTexture()!;
+      this.texs[unit] = t;
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
@@ -516,10 +563,18 @@ export class CanalScene {
     this.fit = { left: (w - cw) / 2, top: (h - ch) / 2, width: cw, height: ch, w, h };
     clearTimeout(this.upT); this.upT = window.setTimeout(() => void this.upgrade(), 400);
     if (this.view) return this.applyView();
+    // whole screen pixels for size and position: a canvas that starts between
+    // two pixels gets resampled by the browser, softening every detail
+    const D = window.devicePixelRatio || 1;
+    cw = Math.round(cw * D) / D; ch = Math.round(ch * D) / D;
+    const left = Math.round(((w - cw) / 2) * D) / D, top = Math.round(((h - ch) / 2) * D) / D;
+    this.fit = { left, top, width: cw, height: ch, w, h };
     const el = (this.fallback ?? this.canvas) as HTMLElement;
+    el.style.position = 'absolute';
+    el.style.left = `${left}px`; el.style.top = `${top}px`;
     el.style.width = `${cw}px`;
     el.style.height = `${ch}px`;
-    this.events.onLayout?.({ left: (w - cw) / 2, top: (h - ch) / 2, width: cw, height: ch });
+    this.events.onLayout?.({ left, top, width: cw, height: ch });
     if (!this.fallback) {
       // sharp on retina, but never more than ~2.1M pixels of shader work a frame
       // as sharp as the screen (up to 3x and ~6.5M pixels); steps down if frames run slow
@@ -529,6 +584,8 @@ export class CanalScene {
       this.canvas.width = Math.round(cw * dpr);
       this.canvas.height = Math.round(ch * dpr);
       this.gl?.viewport(0, 0, this.canvas.width, this.canvas.height);
+      this.useFit();
+      clearTimeout(this.fitT); this.fitT = window.setTimeout(() => this.refit(), 150);
       this.draw();
     }
   }
@@ -633,8 +690,9 @@ export class CanalScene {
     const css = Math.min(w, h * 4 / 3);
     const need = css * Math.min(window.devicePixelRatio || 1, 3);
     const ws = Object.keys(SIZES).map(Number).sort((a, b) => a - b);
-    // a hair under is fine: the shader resamples sharply, shrinking by a third is not
-    let pick = ws.find((x) => x >= need * 0.97) ?? ws[ws.length - 1];
+    // some headroom: the street is drawn from a copy scaled down to exactly the
+    // canvas, and that copy is crisper made from a render with detail to spare
+    let pick = ws.find((x) => x >= need * 1.2) ?? ws[ws.length - 1];
     if ((navigator as unknown as { connection?: { saveData?: boolean } }).connection?.saveData) pick = ws[Math.max(0, ws.indexOf(pick) - 1)];
     return pick;
   }
@@ -656,6 +714,7 @@ export class CanalScene {
       gl.uniform2f(gl.getUniformLocation(this.prog!, 'uImgPx'), 1 / img.naturalWidth, 1 / img.naturalHeight);
       this.img = img;
       if (this.srcs) this.srcs.off = off;
+      this.fitSize = '';
       this.renderW = want;
       this.resize();
     } catch { /* keep the one we have */ } finally { this.upgrading = false; }
@@ -664,7 +723,7 @@ export class CanalScene {
   private restore() {
     const s = this.srcs;
     if (!s || !this.img) return;
-    this.u = {};
+    this.u = {}; this.texs = []; this.fitTex = null; this.fitSize = '';
     if (!this.setupGL(this.img, s.off, s.water, s.ids, s.delay, s.owl)) {
       // couldn't rebuild: show the still render instead of a black box
       this.canvas.replaceWith(this.img);
@@ -679,6 +738,73 @@ export class CanalScene {
     this.resize();
   }
   private lastDraw = 0;
+  private canFit = false;
+  private fitTex: [WebGLTexture, WebGLTexture] | null = null;
+  private fitSize = '';
+  private fitT = 0;
+  /** Draw from the pre-scaled copy only when it is exactly the canvas's size and the view is the plain street. */
+  private useFit() {
+    const gl = this.gl;
+    if (!gl || this.lost) return;
+    gl.uniform1f(this.u.uFit, !this.view && this.fitSize === `${this.canvas.width}x${this.canvas.height}` ? 1 : 0);
+  }
+  /** Scale the render to exactly the canvas's pixels with the browser's
+   *  high-quality scaler, so the street is drawn pixel for pixel with nothing
+   *  resampled while drawing. (Bigger canvases than the render use the sharp
+   *  shader resampling instead.) */
+  private texs: WebGLTexture[] = [];
+  private rs: { p: WebGLProgram } | null = null;
+  private refit() {
+    const gl = this.gl, img = this.img, rs = this.rs;
+    if (!gl || !img || !rs || !this.canFit || this.view || this.lost || this.fallback) return;
+    const W = this.canvas.width, H = this.canvas.height, key = `${W}x${H}`;
+    if (key === this.fitSize) { this.useFit(); return; }
+    const SW = img.naturalWidth, SH = img.naturalHeight;
+    if (W >= SW * 0.995) { this.fitSize = ''; this.useFit(); return; }
+    const make = (w: number, h: number, t?: WebGLTexture) => {
+      const tx = t ?? gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D, tx);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return tx;
+    };
+    gl.activeTexture(gl.TEXTURE11);
+    if (!this.fitTex) this.fitTex = [gl.createTexture()!, gl.createTexture()!];
+    const mid = make(W, SH);
+    const fb = gl.createFramebuffer();
+    gl.useProgram(rs.p);
+    gl.uniform1i(gl.getUniformLocation(rs.p, 'uSrc'), 11);
+    const pass = (src: WebGLTexture, sw: number, sh: number, dst: WebGLTexture, dw: number, dh: number, across: boolean) => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, dst, 0);
+      gl.viewport(0, 0, dw, dh);
+      gl.bindTexture(gl.TEXTURE_2D, src);
+      gl.uniform2f(gl.getUniformLocation(rs.p, 'uSrcSize'), sw, sh);
+      gl.uniform2f(gl.getUniformLocation(rs.p, 'uDir'), across ? 1 : 0, across ? 0 : 1);
+      gl.uniform1f(gl.getUniformLocation(rs.p, 'uScale'), across ? sw / dw : sh / dh);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    };
+    let ok = true;
+    for (let k = 0; k < 2; k++) {
+      const out = make(W, H, this.fitTex[k]);
+      pass(this.texs[k], SW, SH, mid, W, SH, true);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) { ok = false; break; }
+      pass(mid, W, SH, out, W, H, false);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(fb); gl.deleteTexture(mid);
+    // put the street's own state back: its program, the fitted copies on units 8 and 9
+    gl.useProgram(this.prog!);
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    for (let k = 0; k < 2; k++) { gl.activeTexture(gl.TEXTURE8 + k); gl.bindTexture(gl.TEXTURE_2D, this.fitTex[k]); }
+    this.fitSize = ok ? key : '';
+    if (!ok) this.canFit = false;
+    this.useFit();
+    this.draw();
+  }
   private quality = 1;
   private frames: number[] = [];
   private lastFrame = 0;
@@ -770,6 +896,8 @@ export class CanalScene {
     if (!f || !v || !gl) return;
     // fill the whole stage while zoomed: margins become more street
     this.canvas.style.width = `${f.w}px`; this.canvas.style.height = `${f.h}px`;
+    this.canvas.style.left = '0px'; this.canvas.style.top = '0px';
+    gl.uniform1f(this.u.uFit, 0);
     // while the camera flies, a lighter canvas (motion hides it); full sharpness once it stops
     let dpr = Math.min(window.devicePixelRatio || 1, 3);
     dpr = Math.min(dpr, Math.sqrt(6.5e6 / (f.w * f.h))) * this.quality;
