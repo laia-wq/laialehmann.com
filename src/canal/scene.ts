@@ -213,6 +213,8 @@ function loadImage(src: string) {
   });
 }
 const V = `?v=${__ASSET_V__}`;
+/** render widths on the server, and the file suffix of each */
+const SIZES: Record<number, string> = { 1400: '-1400', 2100: '-2100', 2800: '' };
 const loadRender = (name: string) => loadImage(BASE + name + '.avif' + V).catch(() => loadImage(BASE + name + '.webp' + V));
 
 function seen(): boolean {
@@ -251,8 +253,10 @@ export class CanalScene {
   }
 
   private async init() {
-    const big = Math.min(window.devicePixelRatio || 1, 2) * Math.max(innerWidth, innerHeight * 4 / 3) > 1500;
-    const sfx = big ? '' : '-1400';
+    // the smallest render that still covers the screen's pixels
+    const width = this.renderWidth();
+    this.renderW = width;
+    const sfx = SIZES[width];
     const [data, img, off, water, ids, delay, owl] = await Promise.all([
       fetch(BASE + 'scene.json' + V).then((r) => r.json() as Promise<SceneJson>),
       loadRender('canal' + sfx),
@@ -274,6 +278,9 @@ export class CanalScene {
     document.body.style.background = `rgb(${m})`;
     if (!off) this.intro = false;
 
+    this.srcs = { water, ids, delay, owl, off: off ?? img };
+    this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
+    this.canvas.addEventListener('webglcontextrestored', () => this.restore());
     this.gl = this.canvas.getContext('webgl', { antialias: false, premultipliedAlpha: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     if (this.gl && this.setupGL(img, off ?? img, water, ids, delay, owl)) {
       this.container.appendChild(this.canvas);
@@ -450,6 +457,7 @@ export class CanalScene {
   /** Mark the windows that open a project (quads in image uv): they get a
    *  slightly different hue. Drawn into the light-weight map's spare channel. */
   async setHighlights(quads: [number, number][][], always: [number, number][][] = []) {
+    this.hiArgs = [quads, always];
     const gl = this.gl, lw = this.lw;
     if (!gl || !lw) return;
     const c = document.createElement('canvas'); c.width = lw.w; c.height = lw.h;
@@ -483,6 +491,7 @@ export class CanalScene {
     let cw = w, ch = w / ar;
     if (ch > h) { ch = h; cw = h * ar; }
     this.fit = { left: (w - cw) / 2, top: (h - ch) / 2, width: cw, height: ch, w, h };
+    clearTimeout(this.upT); this.upT = window.setTimeout(() => void this.upgrade(), 400);
     if (this.view) return this.applyView();
     const el = (this.fallback ?? this.canvas) as HTMLElement;
     el.style.width = `${cw}px`;
@@ -589,15 +598,74 @@ export class CanalScene {
   /** set while a close-up covers the street, so it stops drawing underneath */
   paused = false;
 
+  private renderW = 2800;
+  private srcs: { water: HTMLImageElement; ids: HTMLImageElement; delay: HTMLImageElement | null; owl: HTMLImageElement | null; off: HTMLImageElement } | null = null;
+  private lost = false;
+  private hiArgs: [[number, number][][], [number, number][][]] | null = null;
+  /** How wide a render this screen needs: the street's width on screen in device
+   *  pixels (at most 2x), rounded up to a size on the server. Data saver: one size down. */
+  private renderWidth() {
+    const w = this.container.clientWidth || innerWidth, h = this.container.clientHeight || innerHeight;
+    const css = Math.min(w, h * 4 / 3);
+    const need = css * Math.min(window.devicePixelRatio || 1, 2);
+    const ws = Object.keys(SIZES).map(Number).sort((a, b) => a - b);
+    let pick = ws.find((x) => x >= need * 0.92) ?? ws[ws.length - 1];
+    if ((navigator as unknown as { connection?: { saveData?: boolean } }).connection?.saveData) pick = ws[Math.max(0, ws.indexOf(pick) - 1)];
+    return pick;
+  }
+  private upgrading = false;
+  private upT = 0;
+  /** the window grew past what the loaded render covers: fetch the next size up */
+  private async upgrade() {
+    const want = this.renderWidth();
+    if (want <= this.renderW || this.upgrading || !this.gl || this.fallback) return;
+    this.upgrading = true;
+    try {
+      const [img, off] = await Promise.all([loadRender('canal' + SIZES[want]), loadRender('canal-off' + SIZES[want])]);
+      const gl = this.gl;
+      if (!gl || this.lost) return;
+      for (const [unit, im] of [[0, img], [1, off]] as const) {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
+      }
+      gl.uniform2f(gl.getUniformLocation(this.prog!, 'uImgPx'), 1 / img.naturalWidth, 1 / img.naturalHeight);
+      this.img = img;
+      if (this.srcs) this.srcs.off = off;
+      this.renderW = want;
+      this.resize();
+    } catch { /* keep the one we have */ } finally { this.upgrading = false; }
+  }
+  /** the browser dropped the GPU context (driver reset, GPU switch, a backgrounded tab) and gave it back */
+  private restore() {
+    const s = this.srcs;
+    if (!s || !this.img) return;
+    this.u = {};
+    if (!this.setupGL(this.img, s.off, s.water, s.ids, s.delay, s.owl)) {
+      // couldn't rebuild: show the still render instead of a black box
+      this.canvas.replaceWith(this.img);
+      this.fallback = this.img;
+      this.img.className = 'canal-canvas';
+      this.img.alt = this.canvas.getAttribute('aria-label')!;
+      this.resize();
+      return;
+    }
+    this.lost = false;
+    if (this.hiArgs) void this.setHighlights(...this.hiArgs);
+    this.resize();
+  }
+  private lastDraw = 0;
   private quality = 1;
   private frames: number[] = [];
   private lastFrame = 0;
   private loop = () => {
     this.raf = requestAnimationFrame(this.loop);
-    if (document.hidden || this.paused || (!this.motion && !this.intro && !this.lightsOff)) { this.lastFrame = 0; return; }
+    if (document.hidden || this.paused || this.lost || (!this.motion && !this.intro && !this.lightsOff)) { this.lastFrame = 0; return; }
+    // 60 frames a second is plenty for water and smoke: on 120 Hz screens, draw every other frame
+    const t = performance.now();
+    if (t - this.lastDraw < 12) return;
+    this.lastDraw = t;
     this.draw();
     // a slow machine: draw at a lower resolution rather than stutter
-    const t = performance.now();
     if (this.lastFrame && t - this.lastFrame < 250) {
       this.frames.push(t - this.lastFrame);
       if (this.frames.length >= 90) {
