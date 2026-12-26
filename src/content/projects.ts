@@ -379,7 +379,7 @@ export const projects: Project[] = [
         heading: "How it's built",
         kind: "steps",
         text: [
-          "The engine is Python with Pydantic, behind a FastAPI service. The planner is Next.js, React and TypeScript, and contains no academic rules of its own. I set the scope and the reliability requirements, and directed an AI coding agent that wrote the code. No AI model decides whether a plan is valid. A few choices shaped the rest:",
+          "The engine is Python with Pydantic, behind a FastAPI service. The planner is Next.js, React and TypeScript, and contains no academic rules of its own. I set the scope and the reliability requirements. No AI model decides whether a plan is valid. A few choices shaped the rest:",
         ],
         list: [
           "Every check answers yes, no or unknown. Unclear wording is kept as written and reported as unknown, because a wrong green check is worse than no answer.",
@@ -423,7 +423,7 @@ export const projects: Project[] = [
       {
         heading: "What I did",
         text: [
-          "I chose the problem, set the rules the robot follows, and put together the robot and test pipe. I used Claude, an AI assistant, to write the first version of the code and run the simulations. The robot, battery and controller cost $134 CAD, shipping included.",
+          "I chose the problem, set the rules the robot follows, and put together the robot and test pipe. The robot, battery and controller cost $134 CAD, shipping included.",
           "The rules are simple: take a branch nobody has tried, back up at a dead end, go home while there's enough battery, and call for help if stuck. In a dry 8-inch test pipe, the prototype reaches a junction, explores both branches and returns to the entrance by itself.",
         ],
       },
