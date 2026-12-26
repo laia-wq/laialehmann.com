@@ -1,4 +1,4 @@
-"""Encode the street renders for the web, in three widths.
+"""Encode the street renders for the web, in four widths.
 
 AVIF: 10-bit, full 4:4:4 colour, BT.709, full range, quality 92 (avifenc).
 The 8-bit 4:2:0 default smeared the brick and leaves and broke the dark sky
@@ -12,7 +12,7 @@ import subprocess, sys, tempfile, os
 from PIL import Image
 
 OUT = 'public/canal'
-WIDTHS = {2800: '', 2100: '-2100', 1400: '-1400'}
+WIDTHS = {2800: '', 2100: '-2100', 1400: '-1400', 1050: '-1050'}
 
 def encode(src: Image.Image, name: str):
     for w, sfx in WIDTHS.items():

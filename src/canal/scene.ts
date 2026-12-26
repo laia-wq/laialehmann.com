@@ -52,7 +52,7 @@ uniform vec3 uOwlAB;          // frame A, frame B, blend A→B (frame 0 = eyes s
 uniform float uOwlN;          // frames in the owl strip
 uniform vec2 uImgPx;
 uniform vec4 uView;          // screen uv -> image uv (the window zoom), identity otherwise
-uniform float uTime, uHover, uMotion, uAspect, uOn, uIntroT, uLevel, uCall;
+uniform float uTime, uHover, uMotion, uAspect, uOn, uIntroT, uLevel, uCall, uCubic;
 uniform vec4 uSmoke[${MAX_SMOKE}];
 uniform vec4 uSmokeK[${MAX_SMOKE}];
 uniform int uSmokeCount;
@@ -62,6 +62,28 @@ float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32)
 float vnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+
+// Catmull-Rom resampling in 5 bilinear taps: the render is rarely exactly the
+// canvas size, and plain bilinear softens every pixel when it isn't.
+vec4 sharp(sampler2D tex, vec2 uv) {
+  vec2 sz = 1.0 / uImgPx;
+  vec2 p = uv * sz;
+  vec2 t1 = floor(p - 0.5) + 0.5;
+  vec2 f = p - t1;
+  vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+  vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+  vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+  vec2 w3 = f * f * (-0.5 + 0.5 * f);
+  vec2 w12 = w1 + w2;
+  vec2 a = (t1 - 1.0) * uImgPx, b = (t1 + w2 / w12) * uImgPx, c = (t1 + 2.0) * uImgPx;
+  vec4 r = texture2D(tex, vec2(b.x, a.y)) * (w12.x * w0.y)
+         + texture2D(tex, vec2(a.x, b.y)) * (w0.x * w12.y)
+         + texture2D(tex, b) * (w12.x * w12.y)
+         + texture2D(tex, vec2(c.x, b.y)) * (w3.x * w12.y)
+         + texture2D(tex, vec2(b.x, c.y)) * (w12.x * w3.y);
+  float k = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
+  return clamp(r / k, 0.0, 1.0);
 }
 
 void main() {
@@ -80,8 +102,8 @@ void main() {
   // only open water moves, and only ever borrows from open water: nothing
   // standing in it (walls, lamps, boats, lily pads) gets smeared
   off *= smoothstep(0.85, 1.0, w) * smoothstep(0.85, 1.0, texture2D(uWater, uv + off).r);
-  vec4 on = texture2D(uImg, uv + off);
-  vec4 dark = texture2D(uOff, uv + off);
+  vec4 on = uCubic > 0.5 ? sharp(uImg, uv + off) : texture2D(uImg, uv + off);
+  vec4 dark = uCubic > 0.5 ? sharp(uOff, uv + off) : texture2D(uOff, uv + off);
   on.rgb *= 1.0 + 0.04 * w * (n2 - 0.5) * uMotion;
 
   // Lights switching on: each window, lamp and sign fades up as a whole at
@@ -214,7 +236,7 @@ function loadImage(src: string) {
 }
 const V = `?v=${__ASSET_V__}`;
 /** render widths on the server, and the file suffix of each */
-const SIZES: Record<number, string> = { 1400: '-1400', 2100: '-2100', 2800: '' };
+const SIZES: Record<number, string> = { 1050: '-1050', 1400: '-1400', 2100: '-2100', 2800: '' };
 const loadRender = (name: string) => loadImage(BASE + name + '.avif' + V).catch(() => loadImage(BASE + name + '.webp' + V));
 
 function seen(): boolean {
@@ -315,8 +337,9 @@ export class CanalScene {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return false;
     gl.useProgram(p);
     this.prog = p;
-    for (const n of ['uTime', 'uHover', 'uMotion', 'uOn', 'uIntroT', 'uLevel', 'uOwlAB', 'uView', 'uCall']) this.u[n] = gl.getUniformLocation(p, n);
+    for (const n of ['uTime', 'uHover', 'uMotion', 'uOn', 'uIntroT', 'uLevel', 'uOwlAB', 'uView', 'uCall', 'uCubic']) this.u[n] = gl.getUniformLocation(p, n);
     gl.uniform4f(this.u.uView, 1, 1, 0, 0);
+    gl.uniform1f(this.u.uCubic, 1);
     const buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
@@ -499,9 +522,10 @@ export class CanalScene {
     this.events.onLayout?.({ left: (w - cw) / 2, top: (h - ch) / 2, width: cw, height: ch });
     if (!this.fallback) {
       // sharp on retina, but never more than ~2.1M pixels of shader work a frame
-      // as sharp as the screen (up to 2x and ~5M pixels); steps down if frames run slow
-      let dpr = Math.min(window.devicePixelRatio || 1, 2, this.img.naturalWidth / cw);
-      dpr = Math.max(1, Math.min(dpr, Math.sqrt(5e6 / (cw * ch))) * this.quality);
+      // as sharp as the screen (up to 3x and ~6.5M pixels); steps down if frames run slow
+      // one canvas pixel per screen pixel, so the browser never stretches it
+      let dpr = Math.min(window.devicePixelRatio || 1, 3);
+      dpr = Math.max(1, Math.min(dpr, Math.sqrt(6.5e6 / (cw * ch))) * this.quality);
       this.canvas.width = Math.round(cw * dpr);
       this.canvas.height = Math.round(ch * dpr);
       this.gl?.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -603,13 +627,14 @@ export class CanalScene {
   private lost = false;
   private hiArgs: [[number, number][][], [number, number][][]] | null = null;
   /** How wide a render this screen needs: the street's width on screen in device
-   *  pixels (at most 2x), rounded up to a size on the server. Data saver: one size down. */
+   *  pixels (at most 3x), rounded up to a size on the server. Data saver: one size down. */
   private renderWidth() {
     const w = this.container.clientWidth || innerWidth, h = this.container.clientHeight || innerHeight;
     const css = Math.min(w, h * 4 / 3);
-    const need = css * Math.min(window.devicePixelRatio || 1, 2);
+    const need = css * Math.min(window.devicePixelRatio || 1, 3);
     const ws = Object.keys(SIZES).map(Number).sort((a, b) => a - b);
-    let pick = ws.find((x) => x >= need * 0.92) ?? ws[ws.length - 1];
+    // a hair under is fine: the shader resamples sharply, shrinking by a third is not
+    let pick = ws.find((x) => x >= need * 0.97) ?? ws[ws.length - 1];
     if ((navigator as unknown as { connection?: { saveData?: boolean } }).connection?.saveData) pick = ws[Math.max(0, ws.indexOf(pick) - 1)];
     return pick;
   }
@@ -658,6 +683,8 @@ export class CanalScene {
   private frames: number[] = [];
   private lastFrame = 0;
   private slow = 0;
+  private moving = false;
+  private stillT = 0;
   private calmFrom = 0;
   private loop = () => {
     this.raf = requestAnimationFrame(this.loop);
@@ -728,22 +755,32 @@ export class CanalScene {
     const was = this.view;
     this.view = v;
     this.calmFrom = performance.now() + 2000;
+    if (v) {
+      // moving until no new view has come for a few frames
+      this.moving = true;
+      clearTimeout(this.stillT);
+      this.stillT = window.setTimeout(() => { this.moving = false; if (this.view) this.applyView(); }, 160);
+    } else { clearTimeout(this.stillT); this.moving = false; }
     if (v) this.applyView();
-    else if (was) { this.gl.uniform4f(this.u.uView, 1, 1, 0, 0); this.resize(); }
+    else if (was) { this.gl.uniform4f(this.u.uView, 1, 1, 0, 0); this.gl.uniform1f(this.u.uCubic, 1); this.resize(); }
     return true;
   }
   private applyView() {
     const f = this.fit, v = this.view, gl = this.gl;
     if (!f || !v || !gl) return;
     // fill the whole stage while zoomed: margins become more street
-    if (this.canvas.style.width !== `${f.w}px`) {
-      this.canvas.style.width = `${f.w}px`; this.canvas.style.height = `${f.h}px`;
-      // same sharpness rule as the normal view (resize)
-      let dpr = Math.min(window.devicePixelRatio || 1, 2, this.img!.naturalWidth / f.width);
-      dpr = Math.max(1, Math.min(dpr, Math.sqrt(5e6 / (f.w * f.h))) * this.quality);
-      this.canvas.width = Math.round(f.w * dpr); this.canvas.height = Math.round(f.h * dpr);
-      gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    this.canvas.style.width = `${f.w}px`; this.canvas.style.height = `${f.h}px`;
+    // while the camera flies, a lighter canvas (motion hides it); full sharpness once it stops
+    let dpr = Math.min(window.devicePixelRatio || 1, 3);
+    dpr = Math.min(dpr, Math.sqrt(6.5e6 / (f.w * f.h))) * this.quality;
+    if (this.moving) dpr = Math.min(dpr, 1.1);
+    dpr = Math.max(dpr, 0.75);
+    const cw = Math.round(f.w * dpr), ch = Math.round(f.h * dpr);
+    if (this.canvas.width !== cw || this.canvas.height !== ch) {
+      this.canvas.width = cw; this.canvas.height = ch;
+      gl.viewport(0, 0, cw, ch);
     }
+    gl.uniform1f(this.u.uCubic, this.moving ? 0 : 1);
     // screen px c -> stage px p = (c - t) / s -> image uv = (p - fit.left/top) / fit size
     gl.uniform4f(this.u.uView, f.w / (v.s * f.width), f.h / (v.s * f.height),
       (-v.tx / v.s - f.left) / f.width, (-v.ty / v.s - f.top) / f.height);
