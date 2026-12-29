@@ -169,7 +169,10 @@ export class WindowView {
       <aside class="room-panel">
         <button class="room-back" type="button"><span aria-hidden="true">←</span> back to the street</button>
         <div class="room-body"></div>
-      </aside>`;
+      </aside>
+      <div class="panel-grip" role="separator" tabindex="0" aria-label="Drag to widen the write-up"></div>`;
+    this.el.style.setProperty('--panel-extra', `${this.extra}px`);
+    this.bindGrip(this.el.querySelector('.panel-grip') as HTMLElement);
     this.el.querySelectorAll('.room-back').forEach((b) => b.addEventListener('click', () => this.close()));
     this.el.querySelectorAll<HTMLButtonElement>('.pane-hit').forEach((b) => {
       const k = Number(b.dataset.k);
@@ -392,7 +395,50 @@ export class WindowView {
 
   /** Lay each shadow play onto its glass: the glass is a parallelogram on
    *  screen, so one affine matrix maps the play's rectangle onto it exactly. */
+  /** How far the write-up has been pulled wider (or, on a phone, taller) than
+   *  its own size, in px. It only ever grows from that size, the picture and its
+   *  animation stay where they are, and it's kept for the next window. */
+  private extra = 0;
+  private maxExtra() {
+    return innerWidth > 820 ? Math.max(0, innerWidth * 0.5 - 160) : Math.max(0, innerHeight * 0.5 - 90);
+  }
+  private setExtra(v: number) {
+    this.extra = Math.round(Math.min(this.maxExtra(), Math.max(0, v)));
+    this.el.style.setProperty('--panel-extra', `${this.extra}px`);
+    const g = this.el.querySelector('.panel-grip');
+    g?.setAttribute('aria-valuenow', String(this.extra));
+    g?.setAttribute('aria-valuemax', String(Math.round(this.maxExtra())));
+  }
+  private bindGrip(g: HTMLElement) {
+    g.setAttribute('aria-valuemin', '0');
+    const phone = () => innerWidth <= 820;
+    g.setAttribute('aria-orientation', phone() ? 'horizontal' : 'vertical');
+    this.setExtra(this.extra);
+    g.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      g.setPointerCapture(e.pointerId);
+      const x0 = e.clientX, y0 = e.clientY, e0 = this.extra, ph = phone();
+      this.el.classList.add('is-resizing');
+      const move = (m: PointerEvent) => this.setExtra(e0 + (ph ? y0 - m.clientY : x0 - m.clientX));
+      const up = () => { this.el.classList.remove('is-resizing'); g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up); };
+      g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+    });
+    g.addEventListener('dblclick', () => this.setExtra(0));
+    g.addEventListener('click', (e) => e.stopPropagation());
+    g.addEventListener('keydown', (e) => {
+      const step = e.shiftKey ? 120 : 40;
+      const grow = phone() ? 'ArrowUp' : 'ArrowLeft', shrink = phone() ? 'ArrowDown' : 'ArrowRight';
+      if (e.key === grow) this.setExtra(this.extra + step);
+      else if (e.key === shrink) this.setExtra(this.extra - step);
+      else if (e.key === 'Home') this.setExtra(0);
+      else if (e.key === 'End') this.setExtra(this.maxExtra());
+      else return;
+      e.preventDefault();
+    });
+  }
+
   private fitPane() {
+    this.setExtra(this.extra);   // a smaller screen may leave less room to widen into
     const pic = this.el.querySelector('.window-pic') as HTMLElement | null;
     if (!pic) return;
     const W = pic.clientWidth, H = pic.clientHeight;
@@ -400,7 +446,8 @@ export class WindowView {
     // (all of it for several windows, a little for one, centred on the glass)
     const panel = this.el.querySelector('.room-panel') as HTMLElement | null;
     const wide = innerWidth > 820;
-    const free = wide ? innerWidth - (panel?.offsetWidth ?? 0) : innerWidth;
+    // the write-up's own width, before any widening by hand: widening only covers more of the picture
+    const free = wide ? innerWidth - ((panel?.offsetWidth ?? 0) - this.extra) : innerWidth;
     const fit = Math.min(1, (free - 24) / W);
     let settle = this.panes.length > 1 ? Math.min(0.92, fit) : Math.min(0.9, Math.max(fit, 0.82));
     // in a wide, short window the picture is narrower than the space beside the
