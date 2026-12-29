@@ -176,7 +176,6 @@ export class Pages {
           </ul>
           <dl class="profile-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
           <p class="profile-seeking">Looking for a Summer 2027 co-op in robotics, embedded systems, or engineering R&amp;D</p>
-          <p class="profile-contact">Contact me, I love questions</p>
           <div class="profile-links">${this.links}</div>
         </div>
       </div>`;
