@@ -842,11 +842,14 @@ html[data-mode='scene'] .panel { z-index: 8; }
 .p-zoom:focus-visible { outline: 2px solid var(--accent, #d9a85b); outline-offset: 3px; }
 .p-zoom img, .p-zoom video { display: block; width: 100%; height: auto; border-radius: 8px; background: #0e0c0a; }
 .p-section .p-media, .p-section .p-gallery { margin-top: 18px; margin-bottom: 4px; }
+.p-section .p-media + .p-list, .p-section .p-gallery + .p-list { margin-top: 18px; }
 .p-gallery--two { grid-template-columns: 1fr 1fr; }
 .p-gallery--two .p-media:first-child { grid-column: auto; }
 .p-gallery .p-zoom img, .p-gallery .p-zoom video { aspect-ratio: 4 / 3; object-fit: cover; }
 .p-gallery .p-media:first-child .p-zoom img, .p-gallery .p-media:first-child .p-zoom video { aspect-ratio: auto; max-height: 460px; object-fit: cover; }
 .p-gallery--two .p-media:first-child .p-zoom img, .p-gallery--two .p-media:first-child .p-zoom video { aspect-ratio: 4 / 3; }
+.p-gallery .p-media--whole .p-zoom img, .p-gallery .p-media--whole .p-zoom video, .p-gallery .p-media--whole:first-child .p-zoom img, .p-gallery .p-media--whole:first-child .p-zoom video { aspect-ratio: auto; max-height: none; object-fit: contain; }
+.p-gallery:has(.p-media--whole) { align-items: start; }
 
 
 /* the viewer: one picture large, arrows through the rest */

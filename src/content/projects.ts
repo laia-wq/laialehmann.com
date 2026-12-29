@@ -24,6 +24,10 @@ export interface ProjectMedia {
   video?: string;
   /** Heading of the section to show it under. Without one it goes at the end of the write-up. */
   section?: string;
+  /** Inside that section: show it right after this list item (0 is the first; -1 is before the list). Without one it goes at the end of the section. */
+  afterItem?: number;
+  /** Show the whole picture in a gallery instead of cropping it to the grid (for screenshots). */
+  whole?: boolean;
 }
 
 /** A titled part of a longer write-up. */
@@ -84,19 +88,18 @@ export const projects: Project[] = [
         kind: "features",
         list: [
           "Photo entry: take a picture of an item and an AI model suggests what it is, for a volunteer to confirm. There's no per-use cost, because the model runs on my own hardware",
-          "Voice entry: say “twelve cans of corn and two bags of rice” and it becomes item lines to confirm, also at no per-use cost",
+          "Voice entry: say “twelve cans of corn and two bags of rice” and it becomes item lines to confirm, also at no per-use cost. It handles mixed bags, so “five bags, each with 4 packs of wipes and 5 bottles” becomes 20 and 25",
           "Receive and give out in a few taps, on shared tablets with a volunteer login",
+          "A map of where things are: a room breaks down into shelves, tables and bins, up to five levels deep, with a picture of the label at any level. An item kept in a spot with a picture can show that picture in its details",
           "Barcode scanning, including 14-digit case codes",
           "Counts that say how they're known: exact, approximate, or location only",
           "A needs list and food drives that update from stock",
-          "Low-stock email alerts",
-          "Best-before and frozen dates, programs, and ready-made boxes",
-          "CSV import and export",
+          "Low-stock email alerts, best-before and frozen dates, programs, ready-made boxes, and CSV import and export",
         ],
       },
       {
         heading: "What nonprofits asked for",
-        text: ["I designed it by talking to local nonprofits and building a demo for each one. Reception House wanted barcode scanning, low-stock alerts and a “given to” field, and all three shipped within four days. Kinbridge's nutrition team asked for expiry prompts, which became programs and best-before dates the next day. Food4Kids sent their food value list, so I imported 117 items with dollar values, and their first logged donation was worth an estimated $249.40. Over the first three weeks I ran seven rounds of pilot feedback, and each one removed fields, jargon or steps."],
+        text: ["I designed it by talking to local nonprofits and building a demo for each one. Reception House wanted barcode scanning, low-stock alerts and a “given to” field, and all three shipped within four days. Kinbridge's nutrition team asked for expiry prompts, which became programs and best-before dates the next day. Food4Kids sent their food value list, so I imported 117 items with dollar values, and their first logged donation was worth an estimated $249.40. Over the first three weeks I ran seven rounds of pilot feedback, and each one removed fields, jargon or steps. More recently I found the Map hard to get around myself, so I rebuilt it as a drill-down from rooms to shelves to bins and cut explanatory text from about ten screens."],
       },
       {
         heading: "How it's built",
@@ -109,27 +112,37 @@ export const projects: Project[] = [
           "Stock is a ledger that's only ever added to, not editable counts. A mistake is fixed with a reversing entry, so every number traces back to a record and history is never erased.",
           "Every save goes through a database function with a unique request ID, so a double tap or a retry can't record the same donation twice.",
           "Each organization's data is separated inside the database by row-level security, with dozens of policies, so isolation doesn't depend on app code getting it right. The data is hosted in Canada. Shared tablets use a restricted volunteer login, and staff sign in by emailed code, since email security scanners kept using up magic links.",
-          "Postgres sends email through Resend, so a message from the contact form lands in my inbox the moment it's saved, and an hourly scheduled job sends low-stock alerts. The API key sits in Supabase Vault, and a failed email never blocks a save.",
+          "Places are a tree in Postgres, and a database trigger rejects loops, spots nested too deep, and spots placed in a different room. Pictures are shrunk in the browser and only fetched when a screen needs them, so lists stay quick.",
+          "Postgres sends email through Resend, so a contact-form message reaches me the moment it's saved, and an hourly job sends low-stock alerts. The API key sits in Supabase Vault, and a failed email never blocks a save.",
           "Barcode scanning uses the browser's built-in detector and falls back to a WebAssembly reader on phones that don't have one, so it works on any phone.",
           "A load test with 90,000 stock movements showed that every page load scanned all organizations' rows and re-added the whole ledger. I added the missing indexes, kept a running balance up to date with a trigger, and moved the chart totals into the database. Today the stock query over 90,000 movements takes about 0.2 seconds, and the full set of chart totals about one second.",
-          "There are 32 database migrations and 9 database test files, a WCAG 2.2 AA accessibility pass, and a generator that builds a realistic demo organization from a short spec file.",
-          "To keep the tool free for nonprofits, photo and voice entry run on an open-weight vision-language model, Qwen3.8 27B, served by Ollama on my own NVIDIA DGX Spark (128 GB of unified memory) instead of a paid API. That removes the per-use cost and keeps the photos and transcribed sentences on hardware I control in Canada. The model is asked for structured output that's validated before the app uses it, and a volunteer confirms every suggestion, so a wrong guess is never saved silently.",
+          "There are 33 database migrations and 9 database test files, a WCAG 2.2 AA accessibility pass, and a generator that builds a realistic demo organization from a short spec file.",
+          "To keep the tool free for nonprofits, photo and voice entry run on an open-weight vision-language model, Qwen3.8 27B, served by Ollama on my own NVIDIA DGX Spark (128 GB of unified memory) instead of a paid API. That removes the per-use cost and keeps the photos and transcribed sentences on hardware I control in Canada. The model is asked for structured output that's validated before the app uses it, and a volunteer confirms every suggestion, so a wrong guess is never saved silently. I also tried a faster model, which was about twice as fast but failed on roughly 1 request in 20, so I kept Qwen3.8, which had no failed requests in my tests. For mixed bags the model reports only the counts and multipliers it heard, and the code does the multiplying.",
         ],
       },
       {
         heading: "Where it stands",
         callout: true,
-        text: ["It's in the pilot stage: I've set up 20 organizations, and people at about 10 of them have signed in."],
+        text: ["It's in the pilot stage: I've set up 20 organizations, and people at 11 of them have signed in."],
       },
     ],
     cover: { src: "projects/squirrels/hero-poster.jpg", video: "projects/squirrels/hero.mp4", alt: "The Squirrels & Seeds website: “Know what's on every shelf”, next to a stock card for canned soup", caption: "The public website, squirrelsandseeds.com" },
     media: [
-      { src: "projects/squirrels/tour-poster.jpg", video: "projects/squirrels/tour.mp4", alt: "A tour through the app's home, inventory, receive and give-out screens, using a demo organization", caption: "A short tour of the app, using a demo organization with made-up data", section: "What it does" },
-      { src: "projects/squirrels/item-details.webp", alt: "An item's details: how many are on hand at each place, when the shelf was last counted, and best-before dates", caption: "Item details: stock at each place, how it's known, and best-before dates", section: "What it does" },
-      { src: "projects/squirrels/give-out.webp", alt: "The give-out screen with ready-made boxes and a cart", caption: "Giving out, with ready-made boxes and a cart", section: "What it does" },
-      { src: "projects/squirrels/needs.webp", alt: "The needs page: stock running low next to needs posted by staff", caption: "Needs: what's running low, next to what staff have posted", section: "What it does" },
-      { src: "projects/squirrels/history.webp", alt: "History: totals received and given out, with charts over time", caption: "History: totals and charts calculated from every recorded event", section: "What it does" },
-      { src: "projects/squirrels/phones.webp", alt: "The home, inventory and give-out screens on a phone", caption: "The same app on a phone, for volunteers on shared devices", section: "What nonprofits asked for" },
+      { src: "projects/squirrels/tour-poster.jpg", video: "projects/squirrels/tour.mp4", alt: "A tour through the app's home, map, receive and give-out screens, using a demo organization", caption: "A short tour of the app, using a demo organization with made-up data", section: "What it does", afterItem: -1, whole: true },
+      { src: "projects/squirrels/voice-poster.jpg", video: "projects/squirrels/voice.mp4", alt: "Typing “Do 2 of each. 10 baby bottles and 5 baby wipes” into voice entry, which turns it into two item lines", caption: "Voice entry: “Do 2 of each. 10 baby bottles and 5 baby wipes” becomes 20 bottles and 10 packs of wipes", section: "What it does", afterItem: 1, whole: true },
+      { src: "projects/squirrels/voice-entry.webp", alt: "Receive a donation, with the sentence turned into two lines: 20 baby bottles and 10 packs of wipes", caption: "The lines it suggests, each one waiting for a volunteer to confirm", section: "What it does", afterItem: 1, whole: true },
+      { src: "projects/squirrels/receive.webp", alt: "The receive screen: speak, take a photo of one item or of everything, or search and scan", caption: "Receiving: speak, take a photo, or search and scan", section: "What it does", afterItem: 2, whole: true },
+      { src: "projects/squirrels/give-out-box-poster.jpg", video: "projects/squirrels/give-out-box.mp4", alt: "Adding a ready-made family food hamper to the give-out cart, then adjusting the amounts", caption: "Giving out a ready-made box, then adjusting the cart", section: "What it does", afterItem: 2, whole: true },
+      { src: "projects/squirrels/map-poster.jpg", video: "projects/squirrels/map.mp4", alt: "Clicking from the list of places into a room, then a labelled spot, then an item kept there", caption: "The map: from a place to a spot, its label picture, and what's kept there", section: "What it does", afterItem: 3, whole: true },
+      { src: "projects/squirrels/map-spot.webp", alt: "The “Diapers by size” spot with a picture of its label and the bins inside it", caption: "A spot with its label picture and the spots inside it", section: "What it does", afterItem: 3, whole: true },
+      { src: "projects/squirrels/item-where.webp", alt: "An item's details showing the label picture of the bin it's kept in", caption: "An item showing the picture of where it's kept", section: "What it does", afterItem: 3, whole: true },
+      { src: "projects/squirrels/item-details.webp", alt: "An item's details: how many are on hand at each place, and how full the spot is", caption: "Item details: stock at each place, and how each count is known", section: "What it does", afterItem: 5, whole: true },
+      { src: "projects/squirrels/needs.webp", alt: "The needs page: stock running low next to needs posted by staff", caption: "Needs: what's running low, next to what staff have posted", section: "What it does", afterItem: 6, whole: true },
+      { src: "projects/squirrels/phones.webp", alt: "The home, inventory, receive, give-out and map screens on a phone", caption: "The same app on a phone, for volunteers on shared devices", section: "What nonprofits asked for", whole: true },
+      { src: "projects/squirrels/history.webp", alt: "History: totals received and given out, with charts over time", caption: "History: totals and charts calculated from every recorded event", section: "How it's built", afterItem: 0, whole: true },
+      { src: "projects/squirrels/giveout-log.webp", alt: "The give-out log: every give-out with its items, who recorded it, and when", caption: "The give-out log, read straight from the ledger", section: "How it's built", afterItem: 0, whole: true },
+      { src: "projects/squirrels/map-places.webp", alt: "The list of places: baby room, back storage, drop-off area, pantry and fridge, storefront", caption: "Places, each the top of its own tree of spots", section: "How it's built", afterItem: 3, whole: true },
+      { src: "projects/squirrels/home.webp", alt: "The home screen of a demo organization: items looking fine, running low, the next drive and follow-ups", caption: "Home for a demo organization", section: "Where it stands", whole: true },
     ],
     stack: ["React", "TypeScript", "Vite", "Supabase (Postgres)", "Cloudflare Pages", "Resend", "Ollama", "Qwen3.8 27B", "NVIDIA DGX Spark"],
     links: [

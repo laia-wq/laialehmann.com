@@ -8,10 +8,21 @@ const rich = (s: string) => esc(s);
 
 function section(sec: ProjectSection, h: string, media: ProjectMedia[] = []): string {
   const paras = (xs?: string[]) => (xs ?? []).map((t) => `<p class="p-text">${rich(t)}</p>`).join('');
-  const list = sec.list?.length
-    ? `<ul class="p-list p-list--${sec.kind ?? 'features'}">${sec.list.map((x) => `<li>${rich(x)}</li>`).join('')}</ul>`
-    : '';
-  const inner = `${paras(sec.text)}${list}${paras(sec.after)}${gallery(media)}`;
+  // pictures tied to a list item break the list there and sit right under that item
+  const at = (k: number) => gallery(media.filter((m) => m.afterItem === k));
+  const ul = (xs: string[]) => `<ul class="p-list p-list--${sec.kind ?? 'features'}">${xs.map((x) => `<li>${rich(x)}</li>`).join('')}</ul>`;
+  let list = '';
+  if (sec.list?.length) {
+    let run: string[] = [];
+    sec.list.forEach((x, k) => {
+      run.push(x);
+      const g = at(k);
+      if (g) { list += ul(run) + g; run = []; }
+    });
+    if (run.length) list += ul(run);
+  }
+  const rest = media.filter((m) => m.afterItem === undefined || m.afterItem >= (sec.list?.length ?? 0));
+  const inner = `${paras(sec.text)}${at(-1)}${list}${paras(sec.after)}${gallery(rest)}`;
   return `<section class="p-section${sec.callout ? ' p-section--callout' : ''}">
       <${h} class="p-heading">${esc(sec.heading)}</${h}>
       ${inner}
@@ -24,7 +35,7 @@ export function figure(m: ProjectMedia, extra = ''): string {
   const inner = m.video
     ? `<video class="p-clip" muted loop playsinline preload="none"${m.src ? ` poster="${esc(m.src)}"` : ''} aria-label="${esc(m.alt)}"><source src="${esc(m.video)}" type="video/mp4"></video>`
     : `<img src="${esc(m.src!)}" alt="${esc(m.alt)}" loading="lazy" decoding="async" />`;
-  return `<figure class="p-media ${extra}"><button type="button" class="p-zoom" aria-label="Enlarge: ${esc(m.alt)}">${inner}</button>${m.caption ? `<figcaption>${esc(m.caption)}</figcaption>` : ''}</figure>`;
+  return `<figure class="p-media${m.whole ? ' p-media--whole' : ''} ${extra}"><button type="button" class="p-zoom" aria-label="Enlarge: ${esc(m.alt)}">${inner}</button>${m.caption ? `<figcaption>${esc(m.caption)}</figcaption>` : ''}</figure>`;
 }
 
 /** A run of pictures: one shows full width, several make a grid. */
